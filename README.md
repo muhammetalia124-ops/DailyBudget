@@ -71,7 +71,7 @@ bölümünde tutulur:
 | `EmailSettings__ApiKey` | Brevo'dan yenilenmiş API anahtarı |
 | `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici |
 | `EmailSettings__FromName` | `DailyBudget` |
-| `EmailSettings__PublicAppUrl` | Render'da oluşan DailyBudget'in kendi `https://...onrender.com` adresi |
+| `EmailSettings__PublicAppUrl` | Render'da oluşan DailyBudget'in kendi `https://dailybudget-teon.onrender.com` adresi |
 | `MarketDataApi__BaseUrl` | `https://integrationhub-y0m3.onrender.com/` |
 | `AdminBootstrap__Email` | Canlı DailyBudget ilk yöneticisinin e-postası |
 | `AdminBootstrap__Password` | Canlı ilk yönetici için güçlü ve ayrı parola |
