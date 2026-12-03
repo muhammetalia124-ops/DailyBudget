@@ -1,0 +1,64 @@
+services:
+  postgres-user:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${USER_DB_NAME:-dailybudget_user}
+      POSTGRES_USER: ${POSTGRES_USER:-dailybudget}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${USER_DB_PORT:-5433}:5432"
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  postgres-admin:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${ADMIN_DB_NAME:-dailybudget_admin}
+      POSTGRES_USER: ${POSTGRES_USER:-dailybudget}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${ADMIN_DB_PORT:-5434}:5432"
+    volumes:
+      - admin_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      postgres-admin:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__UserDbConnection: "Host=postgres-user;Port=5432;Database=${USER_DB_NAME:-dailybudget_user};Username=${POSTGRES_USER:-dailybudget};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      ConnectionStrings__AdminDbConnection: "Host=postgres-admin;Port=5432;Database=${ADMIN_DB_NAME:-dailybudget_admin};Username=${POSTGRES_USER:-dailybudget};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      Auth__SigningKey: ${Auth__SigningKey:?Set Auth__SigningKey in .env}
+      EmailSettings__ApiKey: ${EmailSettings__ApiKey:?Set EmailSettings__ApiKey in .env}
+      EmailSettings__FromEmail: ${EmailSettings__FromEmail:?Set EmailSettings__FromEmail in .env}
+      EmailSettings__FromName: ${EmailSettings__FromName:-DailyBudget}
+      EmailSettings__PublicAppUrl: ${EmailSettings__PublicAppUrl:-http://localhost:8081}
+      MarketDataApi__BaseUrl: ${MarketDataApi__BaseUrl:?Set MarketDataApi__BaseUrl in .env}
+      AdminBootstrap__Email: ${AdminBootstrap__Email:-}
+      AdminBootstrap__Password: ${AdminBootstrap__Password:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-8081}:8080"
+
+volumes:
+  user_db_data:
+  admin_db_data:

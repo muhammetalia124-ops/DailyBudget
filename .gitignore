@@ -1,0 +1,12 @@
+.env
+.env.*
+
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+TestResults/
+*.trx
+*.log
