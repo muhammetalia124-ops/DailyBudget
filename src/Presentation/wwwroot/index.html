@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
   <title>DailyBudget | Kişisel bütçem</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -12,8 +13,8 @@
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
     <div class="auth-card">
       <a class="auth-brand" href="#" aria-label="DailyBudget">
-        <span class="brand-mark" aria-hidden="true">₺</span>
-        <span><strong>DailyBudget</strong><small>Paran, senin kontrolünde</small></span>
+        <span class="brand-mark" aria-hidden="true"><span class="brand-emoji">💰</span></span>
+        <span><strong>DailyBudget</strong><small>Bütçen, kontrolün altında.</small></span>
       </a>
       <p class="eyebrow">KİŞİSEL BÜTÇEN</p>
       <h1 id="authTitle">Hesabına giriş yap</h1>
@@ -68,43 +69,45 @@
   <div class="app-shell" id="appShell" hidden>
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#" aria-label="DailyBudget ana sayfa" data-view-link="overview">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none"><path d="M7 9.5h15a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2"/><path d="M4.5 13h18a2.5 2.5 0 0 1 0 5h-4a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="15.5" r="1" fill="currentColor"/></svg>
-        </span>
-        <span class="brand-copy"><strong>DailyBudget</strong><small>Paran, senin kontrolünde</small></span>
+        <span class="brand-mark" aria-hidden="true"><span class="brand-emoji">💰</span></span>
+        <span class="brand-copy"><strong>DailyBudget</strong></span>
       </a>
 
-      <div class="workspace-label">MENÜ</div>
       <nav class="navigation" id="userNavigation" aria-label="Ana menü">
-        <button class="nav-link active" type="button" data-view-link="overview"><span class="nav-icon">⌂</span>Genel bakış</button>
-        <button class="nav-link" type="button" data-view-link="transactions"><span class="nav-icon">↕</span>Hareketler</button>
-        <button class="nav-link" type="button" data-view-link="budgets"><span class="nav-icon">◷</span>Bütçeler</button>
-        <button class="nav-link" type="button" data-view-link="categories"><span class="nav-icon">▦</span>Kategoriler</button>
-        <button class="nav-link" type="button" data-view-link="goals"><span class="nav-icon">◎</span>Hedefler</button>
-        <button class="nav-link" type="button" data-view-link="reports"><span class="nav-icon">▥</span>Raporlar</button>
+        <button class="nav-link active" type="button" data-view-link="overview"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>Genel bakış</button>
+        <button class="nav-link" type="button" data-view-link="transactions"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4v15m0 0-4-4m4 4 4-4M17 20V5m0 0-4 4m4-4 4 4"/></svg></span>Hareketler</button>
+        <button class="nav-link" type="button" data-view-link="budgets"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-8-8"/><path d="M12 4v8h8"/><path d="M16 4.7A8 8 0 0 1 19.3 8"/></svg></span>Bütçeler</button>
+        <button class="nav-link" type="button" data-view-link="categories"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>Kategoriler</button>
+        <button class="nav-link" type="button" data-view-link="goals"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg></span>Hedefler</button>
+        <button class="nav-link" type="button" data-view-link="reports"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/><path d="M2.5 20.5h19"/></svg></span>Raporlar</button>
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="workspace-label" id="adminMenuLabel" hidden>YÖNETİM</div>
-        <button class="nav-link" id="adminNav" type="button" data-view-link="admin" hidden><span class="nav-icon">⚙</span>Yönetici alanı</button>
-        <button class="nav-link" type="button" data-view-link="settings"><span class="nav-icon">✳</span>Görünüş ayarları</button>
-        <div class="profile-card">
-          <div class="avatar">M</div>
-          <div class="profile-copy"><strong id="profileName">Merhaba!</strong><small id="profileRole">Kişisel hesabım</small></div>
-          <span class="profile-more" aria-hidden="true">···</span>
-        </div>
+        <button class="nav-link" type="button" data-view-link="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.9.4l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.6-1l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.4-1.9l-.1-.1v-3.4l.2-.1a1.7 1.7 0 0 0 1-1.6l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.9-.4l.1-.1h3.4l.1.2a1.7 1.7 0 0 0 1.6 1l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .4 1.9l.1.1Z"/></svg></span>Tema</button>
       </div>
     </aside>
+    <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" tabindex="-1" aria-label="Menüyü kapat" hidden></button>
 
     <main class="main-area">
       <header class="topbar">
         <button class="mobile-menu icon-button" id="menuToggle" type="button" aria-label="Menüyü aç">☰</button>
-        <div class="breadcrumb"><span>Hesabım</span><span class="crumb-divider">/</span><strong id="currentSection">Genel bakış</strong></div>
+        <div class="topbar-spacer"></div>
         <div class="topbar-actions">
-          <span class="preview-pill"><span class="status-dot"></span>Örnek</span>
-          <button class="icon-button" type="button" data-view-link="settings" aria-label="Görünüş ayarları">✳</button>
-          <button class="primary-button compact" id="openTransaction" type="button"><span>＋</span> Hareket ekle</button>
-          <button class="secondary-button compact" id="logoutButton" type="button">Çıkış</button>
+          <button class="primary-button compact" id="openTransaction" type="button"><span aria-hidden="true">＋</span> Hareket ekle</button>
+          <div class="account-menu" id="accountMenu">
+            <button class="account-menu-toggle" id="accountMenuToggle" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="accountMenuPanel" aria-label="Hesap seçenekleri">
+              <span class="account-menu-avatar" id="topbarAvatar">H</span>
+            </button>
+            <div class="account-menu-panel" id="accountMenuPanel" hidden>
+              <div class="account-menu-identity">
+                <strong id="profileName">Hesabım</strong>
+                <span id="profileRole">Kişisel hesap</span>
+                <small id="accountEmail"></small>
+              </div>
+              <button class="account-menu-item" id="adminAreaButton" type="button" hidden>Yönetim alanı</button>
+              <button class="account-menu-item" id="logoutButton" type="button">Çıkış yap</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -116,18 +119,15 @@
       <section class="panel pending-recurring" id="pendingRecurring" hidden aria-live="polite"></section>
 
       <section class="view active" id="view-overview" aria-labelledby="pageTitle">
-        <div class="page-heading">
-          <div><p class="eyebrow" id="todayLabel">BUGÜN</p><h1 id="pageTitle">Paranın genel görünümü</h1><p class="muted">Gelirini, harcamalarını ve hedeflerini tek yerde takip et.</p></div>
+        <div class="page-heading overview-heading">
+          <div><p class="eyebrow" id="todayLabel">BUGÜN</p><h1 id="pageTitle">Genel bakış</h1><p class="muted">Bu ayın gelirini, giderini ve bütçeni tek ekranda gör.</p></div>
           <label class="currency-picker"><span>Gösterim</span><select id="displayCurrency" aria-label="Gösterim para birimi"><option value="TRY">₺ TRY</option><option value="USD">$ USD</option><option value="EUR">€ EUR</option></select></label>
         </div>
-        <p class="currency-note">Farklı para türleri kendi tutarlarıyla gösterilir.</p>
-
         <div class="summary-grid">
           <article class="summary-card balance-card">
-            <div class="card-topline"><span>Seçili para birimindeki bakiye</span><span class="card-icon wallet-icon">₺</span></div>
+            <div class="card-topline"><span>Net toplam</span><span class="card-icon wallet-icon">₺</span></div>
             <div class="summary-value" id="balanceValue">₺ 0,00</div>
-            <div class="summary-foot"><span class="trend neutral">Örnek görünüm</span><span class="muted">Kur çevrimi yok</span></div>
-            <div class="balance-decoration" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="summary-foot"><span>Kaydedilen gelir − gider</span></div>
           </article>
           <article class="summary-card">
             <div class="card-topline"><span>Bu ay gelir</span><span class="card-icon income-icon">↗</span></div>
@@ -146,54 +146,31 @@
           </article>
         </div>
 
-        <div class="content-grid">
-          <article class="panel activity-panel">
-            <div class="panel-heading"><div><h2>Gelir ve gider</h2><p class="muted">Örnek görünüm · kayıtlarla güncellenecek</p></div><button class="text-button" type="button" data-view-link="reports">Raporlara git <span>→</span></button></div>
-            <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Gider</span></div>
-            <div class="bar-chart" aria-label="Örnek gelir gider grafiği">
-              <div class="chart-column"><div class="bars"><i class="bar income-bar" style="--height:42%"></i><i class="bar expense-bar" style="--height:28%"></i></div><span>Oca</span></div>
-              <div class="chart-column"><div class="bars"><i class="bar income-bar" style="--height:62%"></i><i class="bar expense-bar" style="--height:36%"></i></div><span>Şub</span></div>
-              <div class="chart-column"><div class="bars"><i class="bar income-bar" style="--height:50%"></i><i class="bar expense-bar" style="--height:45%"></i></div><span>Mar</span></div>
-              <div class="chart-column"><div class="bars"><i class="bar income-bar" style="--height:78%"></i><i class="bar expense-bar" style="--height:48%"></i></div><span>Nis</span></div>
-              <div class="chart-column"><div class="bars"><i class="bar income-bar" style="--height:66%"></i><i class="bar expense-bar" style="--height:40%"></i></div><span>May</span></div>
-              <div class="chart-column current"><div class="bars"><i class="bar income-bar" style="--height:88%"></i><i class="bar expense-bar" style="--height:58%"></i></div><span>Haz</span></div>
-            </div>
-            <div class="chart-axis"><span>₺ 0</span><span>₺ 10.000</span><span>₺ 20.000</span></div>
-          </article>
-
+        <div class="overview-grid">
           <article class="panel budget-panel">
-            <div class="panel-heading"><div><h2>Aylık bütçeler</h2><p class="muted">Harcamalarını sınırla</p></div><button class="more-button" type="button" data-view-link="budgets" aria-label="Bütçeleri aç">···</button></div>
+            <div class="panel-heading"><div><h2>Bu ayın bütçesi</h2><p class="muted">Ayırdığın tutara göre harcamaların</p></div><button class="text-button" type="button" data-view-link="budgets">Tüm bütçeler <span>→</span></button></div>
             <div class="budget-total"><div><span class="muted">Harcanan</span><strong id="dashboardSpent">₺ 0</strong></div><div class="align-right"><span class="muted">Ayrılan</span><strong id="dashboardAllocated">₺ 0</strong></div></div>
             <div class="progress-track"><span id="dashboardBudgetProgress" style="width:0%"></span></div>
-            <div class="empty-note" id="dashboardBudgetEmpty"><span class="empty-icon">◷</span><strong>Henüz bütçe belirlemedin</strong><span>Bir kategoriye aylık sınır koyarak başlayabilirsin.</span><button class="secondary-button" type="button" data-view-link="budgets">Bütçe oluştur</button></div>
+            <div class="empty-note" id="dashboardBudgetEmpty"><strong>Henüz bütçe belirlemedin</strong><span>Kategorilere aylık sınır koyarak harcamalarını planla.</span><button class="secondary-button" type="button" data-view-link="budgets">Bütçe oluştur</button></div>
             <div class="empty-note budget-active-note" id="dashboardBudgetActive" hidden><strong id="dashboardBudgetCount"></strong><span>Aylık sınırların bütçeler bölümünde hazır.</span><button class="text-button" type="button" data-view-link="budgets">Bütçeleri gör <span>→</span></button></div>
           </article>
-        </div>
 
-        <div class="content-grid lower-grid">
           <article class="panel transactions-panel">
-            <div class="panel-heading"><div><h2>Son hareketler</h2><p class="muted">Gelir ve harcamalarının kısa özeti</p></div><button class="text-button" type="button" data-view-link="transactions">Tümünü gör <span>→</span></button></div>
+            <div class="panel-heading"><div><h2>Son hareketler</h2><p class="muted">En son kaydettiğin gelir ve giderler</p></div><button class="text-button" type="button" data-view-link="transactions">Tüm hareketler <span>→</span></button></div>
             <div class="table-wrap">
               <table><thead><tr><th>HAREKET</th><th>KATEGORİ</th><th>TARİH</th><th class="align-right">TUTAR</th></tr></thead><tbody id="recentRows"></tbody></table>
             </div>
-            <div class="empty-row" id="emptyTransactions"><div class="empty-icon">↕</div><strong>Henüz hareket yok</strong><span>İlk gelirini veya harcamanı eklediğinde burada göreceksin.</span><button class="text-button" type="button" id="emptyAddTransaction">İlk hareketini ekle <span>→</span></button></div>
-          </article>
-          <article class="panel assets-panel">
-            <div class="panel-heading"><div><h2>Para ve altın</h2><p class="muted">Varlıklarının güncel durumu</p></div><span class="live-badge"><i></i>Güncel fiyat</span></div>
-            <div class="asset-row"><span class="asset-symbol lira-symbol">₺</span><div class="asset-copy"><strong>Türk lirası</strong><small>TRY bakiyesi</small></div><strong class="asset-amount">₺ 0,00</strong></div>
-            <div class="asset-row"><span class="asset-symbol dollar-symbol">$</span><div class="asset-copy"><strong>Döviz</strong><small>Kendi para birimini seç</small></div><strong class="asset-amount">—</strong></div>
-            <div class="asset-row"><span class="asset-symbol gold-symbol">✦</span><div class="asset-copy"><strong>Altın</strong><small>Fiyat sunucudan alınır</small></div><strong class="asset-amount">—</strong></div>
-            <div class="api-footnote"><span>↻</span> Fiyatlar bağlandığında son güncelleme burada görünür.</div>
+            <div class="empty-row" id="emptyTransactions"><strong>Henüz hareket yok</strong><span>İlk gelir veya gider kaydını ekleyerek başlayabilirsin.</span><button class="text-button" type="button" id="emptyAddTransaction">Hareket ekle <span>→</span></button></div>
           </article>
         </div>
       </section>
 
       <section class="view" id="view-transactions">
-        <div class="page-heading"><div><p class="eyebrow">KAYITLARIN</p><h1>Hareketler</h1><p class="muted">Gelirlerini, harcamalarını ve varlıklarını takip et.</p></div><button class="primary-button" type="button" data-open-transaction>＋ Hareket ekle</button></div>
+        <div class="page-heading"><div><p class="eyebrow">KAYITLARIN</p><h1>Hareketler</h1><p class="muted">Gelirlerini, harcamalarını ve varlıklarını takip et.</p></div></div>
         <article class="panel">
           <div class="filter-row"><label class="search-box"><span>⌕</span><input id="transactionSearch" type="search" placeholder="Hareket ara"></label><select id="typeFilter" aria-label="Hareket türüne göre süz"><option value="all">Tüm hareketler</option><option value="income">Gelir</option><option value="expense">Gider</option><option value="asset">Varlık</option><option value="transfer">Aktarım</option><option value="card_payment">Kart ödemesi</option></select></div>
           <div class="table-wrap"><table><thead><tr><th>HAREKET</th><th>KATEGORİ</th><th>TARİH</th><th>TÜR</th><th class="align-right">TUTAR</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
-          <div class="empty-row" id="allEmptyTransactions"><div class="empty-icon">↕</div><strong>Gösterilecek hareket yok</strong><span>Yeni bir gelir, gider veya varlık hareketi ekleyebilirsin.</span><button class="secondary-button" type="button" data-open-transaction>Hareket ekle</button></div>
+          <div class="empty-row" id="allEmptyTransactions"><strong>Gösterilecek hareket yok</strong><span>Yeni bir gelir, gider veya varlık hareketi ekleyebilirsin.</span></div>
         </article>
       </section>
 
@@ -201,19 +178,18 @@
         <div class="page-heading"><div><p class="eyebrow">PLANLAMA</p><h1>Bütçeler</h1><p class="muted">Her kategori için kendine uygun bir harcama sınırı belirle.</p></div><button class="primary-button" type="button" id="addBudget">＋ Bütçe oluştur</button></div>
         <div class="metric-strip"><article class="panel mini-metric"><span class="muted">Toplam sınır</span><strong id="budgetTotal">₺ 0,00</strong></article><article class="panel mini-metric"><span class="muted">Harcanan</span><strong id="budgetSpent">₺ 0,00</strong></article><article class="panel mini-metric"><span class="muted">Kalan</span><strong id="budgetRemaining">₺ 0,00</strong></article></div>
         <div class="budget-list" id="budgetList"></div>
-        <article class="panel empty-panel" id="emptyBudgets"><div class="empty-icon">◷</div><h2>İlk bütçeni oluştur</h2><p class="muted">Örneğin market veya ulaşım için aylık bir sınır koyabilirsin.</p><button class="primary-button" type="button" id="emptyAddBudget">Bütçe belirle</button></article>
+        <article class="panel empty-panel" id="emptyBudgets"><div class="empty-icon">◷</div><h2>İlk bütçeni oluştur</h2><p class="muted">Örneğin market veya ulaşım için aylık bir sınır koyabilirsin.</p></article>
       </section>
 
       <section class="view" id="view-categories">
         <div class="page-heading"><div><p class="eyebrow">DÜZENLE</p><h1>Kategoriler</h1><p class="muted">Harcamalarını kendi düzenine göre ayır.</p></div><button class="primary-button" type="button" id="addCategory">＋ Kategori ekle</button></div>
         <div class="category-grid" id="categoryGrid"></div>
-        <article class="panel info-panel"><span class="notice-symbol">i</span><span>Başlangıç kategorilerini kendine göre değiştirebilir veya yeni kategoriler ekleyebilirsin.</span></article>
       </section>
 
       <section class="view" id="view-goals">
         <div class="page-heading"><div><p class="eyebrow">BİRİKİM</p><h1>Hedeflerim</h1><p class="muted">Aklındaki hedef için küçük adımlarla biriktir.</p></div><button class="primary-button" type="button" id="addGoal">＋ Hedef oluştur</button></div>
         <div class="goal-list" id="goalList"></div>
-        <article class="panel empty-panel" id="emptyGoals"><div class="goal-illustration">◎</div><h2>Bir hedef belirle</h2><p class="muted">Tatil, yeni bir eşya veya birikim hedefini ekleyip ilerlemeni izle.</p><button class="primary-button" type="button" id="emptyAddGoal">İlk hedefini ekle</button></article>
+        <article class="panel empty-panel" id="emptyGoals"><div class="goal-illustration">◎</div><h2>Bir hedef belirle</h2><p class="muted">Tatil, yeni bir eşya veya birikim hedefini ekleyip ilerlemeni izle.</p></article>
       </section>
 
       <section class="view" id="view-reports">
@@ -229,10 +205,9 @@
         <div class="admin-grid">
           <button class="admin-card" type="button" data-admin-action="users"><span class="admin-card-icon">♙</span><strong>Kullanıcılar</strong><small>Hesapları görüntüle ve yönet</small><span class="admin-arrow">→</span></button>
           <button class="admin-card" type="button" data-admin-action="admins"><span class="admin-card-icon">♙</span><strong>Yöneticiler</strong><small>Yönetici hesaplarını düzenle</small><span class="admin-arrow">→</span></button>
-          <button class="admin-card" type="button" data-admin-action="categories"><span class="admin-card-icon">▦</span><strong>Kategori önerileri</strong><small>Başlangıç kategorilerini düzenle</small><span class="admin-arrow">→</span></button>
+          <button class="admin-card" type="button" data-admin-action="categories"><span class="admin-card-icon">▦</span><strong>Kategori şablonları</strong><small>Yeni hesaplar için varsayılanlar</small><span class="admin-arrow">→</span></button>
           <button class="admin-card" type="button" data-admin-action="integration"><span class="admin-card-icon">↻</span><strong>Fiyat bağlantısı</strong><small>Bağlantı durumunu gör</small><span class="admin-arrow">→</span></button>
           <button class="admin-card" type="button" data-admin-action="reports"><span class="admin-card-icon">▥</span><strong>Genel raporlar</strong><small>Uygulamanın kullanım özeti</small><span class="admin-arrow">→</span></button>
-          <button class="admin-card" type="button" data-admin-action="settings"><span class="admin-card-icon">⚙</span><strong>Uygulama ayarları</strong><small>Para birimi ve genel tercihler</small><span class="admin-arrow">→</span></button>
           <button class="admin-card" type="button" data-admin-action="audit"><span class="admin-card-icon">☷</span><strong>Yönetici işlemleri</strong><small>Yapılan değişiklikleri incele</small><span class="admin-arrow">→</span></button>
         </div>
         <article class="panel admin-warning"><span class="notice-symbol">i</span><div><strong>Yönetim alanı</strong><p>Kullanıcıların kişisel hareketleri bu alanda gösterilmez.</p></div></article>
@@ -240,11 +215,10 @@
       </section>
 
       <section class="view" id="view-settings">
-        <div class="page-heading"><div><p class="eyebrow">KİŞİSELLEŞTİR</p><h1>Görünüş ayarları</h1><p class="muted">Uygulamanın renklerini kendi zevkine göre seç.</p></div></div>
-        <article class="panel settings-panel"><div><h2>Renk teması</h2><p class="muted">Seçimin bu tarayıcıda hatırlanır.</p></div><div class="theme-options" role="group" aria-label="Renk teması seç"><button class="theme-choice selected" type="button" data-theme="blue"><i class="swatch blue-swatch"></i><span>Mavi</span></button><button class="theme-choice" type="button" data-theme="green"><i class="swatch green-swatch"></i><span>Yeşil</span></button><button class="theme-choice" type="button" data-theme="violet"><i class="swatch violet-swatch"></i><span>Mor</span></button><button class="theme-choice" type="button" data-theme="rose"><i class="swatch rose-swatch"></i><span>Gül</span></button></div><div class="settings-divider"></div><div><h2>Gösterim para birimi</h2><p class="muted">Toplamları hangi para biriminde görmek istersin?</p></div><label class="currency-picker settings-currency"><span>Ana para birimi</span><select id="settingsCurrency"><option value="TRY">Türk lirası (TRY)</option><option value="USD">ABD doları (USD)</option><option value="EUR">Euro (EUR)</option></select></label></article>
+        <div class="page-heading"><div><p class="eyebrow">KİŞİSELLEŞTİR</p>        <h1>Tema ve para birimi</h1><p class="muted">Renk temasını ve gösterim para birimini seç.</p></div></div>
+        <article class="panel settings-panel"><div><h2>Renk teması</h2><p class="muted">Seçimin bu tarayıcıda hatırlanır.</p></div><div class="theme-options" role="group" aria-label="Renk teması seç"><button class="theme-choice selected" type="button" data-theme="blue"><i class="swatch blue-swatch"></i><span>Mavi</span></button><button class="theme-choice" type="button" data-theme="green"><i class="swatch green-swatch"></i><span>Yeşil</span></button><button class="theme-choice" type="button" data-theme="violet"><i class="swatch violet-swatch"></i><span>Mor</span></button><button class="theme-choice" type="button" data-theme="rose"><i class="swatch rose-swatch"></i><span>Kırmızı</span></button></div><div class="settings-divider"></div><div><h2>Gösterim para birimi</h2><p class="muted">Toplamları hangi para biriminde görmek istersin?</p></div><label class="currency-picker settings-currency"><span>Ana para birimi</span><select id="settingsCurrency"><option value="TRY">Türk lirası (TRY)</option><option value="USD">ABD doları (USD)</option><option value="EUR">Euro (EUR)</option></select></label></article>
       </section>
 
-      <footer class="page-footer"><span>DailyBudget <span id="footerYear"></span></span><span>Basitçe takip et. Kendin karar ver.</span></footer>
     </main>
   </div>
 

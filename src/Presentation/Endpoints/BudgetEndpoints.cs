@@ -11,7 +11,7 @@ public static class BudgetEndpoints
 {
     public static IEndpointRouteBuilder MapBudgetEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var api = endpoints.MapGroup("/api").RequireAuthorization("User");
+        var api = endpoints.MapGroup("/api").RequireAuthorization("BudgetOwner");
 
         api.MapGet("/accounts", (ClaimsPrincipal principal, IBudgetService service, CancellationToken ct) =>
             service.GetAccountsAsync(principal.GetSubjectId(), ct));

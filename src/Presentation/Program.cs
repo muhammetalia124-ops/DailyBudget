@@ -23,7 +23,7 @@ if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingK
     throw new InvalidOperationException("Set Auth:SigningKey to a secret of at least 32 bytes.");
 }
 
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 if (useRenderForwardedHeaders)
 {
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -107,6 +107,7 @@ builder.Services
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("User", policy => policy.RequireAuthenticatedUser().RequireRole("User"));
+    options.AddPolicy("BudgetOwner", policy => policy.RequireAuthenticatedUser().RequireRole("User", "Admin"));
     options.AddPolicy("Admin", policy => policy.RequireAuthenticatedUser().RequireRole("Admin"));
 });
 

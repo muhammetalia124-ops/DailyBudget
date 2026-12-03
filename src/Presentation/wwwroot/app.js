@@ -16,7 +16,7 @@ const sectionNames = {
   goals: "Hedeflerim",
   reports: "Raporlar",
   admin: "Yönetici alanı",
-  settings: "Görünüş ayarları"
+  settings: "Tema"
 };
 const dialog = document.querySelector("#transactionDialog");
 const categoryDialog = document.querySelector("#categoryDialog");
@@ -33,6 +33,10 @@ let pendingRecurring = [];
 let currentUser = null;
 let previewMode = false;
 let csrfToken = "";
+let csrfTokenPromise = null;
+let refreshPromise = null;
+let authActionInProgress = false;
+let authSessionVersion = 0;
 let activeEntryType = "expense";
 let toastTimer;
 let goldOptions = [
@@ -82,15 +86,18 @@ function setAuthMode(mode) {
 function navigateTo(viewName) {
   if (!sectionNames[viewName]) return;
   if (viewName === "admin" && currentUser?.role !== "Admin") return;
-  if (currentUser?.role === "Admin" && !["admin", "settings"].includes(viewName)) return;
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.id === `view-${viewName}`));
   document.querySelectorAll("[data-view-link]").forEach((link) => {
     link.classList.toggle("active", link.dataset.viewLink === viewName);
   });
-  document.querySelector("#currentSection").textContent = sectionNames[viewName];
   document.querySelector("#sidebar").classList.remove("open");
+  document.querySelector("#menuToggle").setAttribute("aria-expanded", "false");
+  document.querySelector("#menuToggle").setAttribute("aria-label", "Menüyü aç");
+  document.querySelector("#sidebarBackdrop").hidden = true;
+  document.querySelector("#adminAreaButton").textContent = viewName === "admin" ? "Bütçeme dön" : "Yönetim paneli";
+  if (currentUser?.role === "Admin" && viewName === "admin") loadAdminSummary();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (viewName === "reports" && currentUser?.role === "User") loadMonthlyReport();
+  if (viewName === "reports" && ["User", "Admin"].includes(currentUser?.role)) loadMonthlyReport();
 }
 
 function apiError(response, payload) {
@@ -101,13 +108,20 @@ function apiError(response, payload) {
 }
 
 async function fetchCsrfToken() {
-  const response = await fetch("/api/auth/csrf", { credentials: "same-origin" });
-  if (!response.ok) throw new Error("Güvenlik anahtarı alınamadı.");
-  const result = await response.json();
-  csrfToken = result.token;
+  if (csrfTokenPromise) return csrfTokenPromise;
+  csrfTokenPromise = (async () => {
+    const response = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Güvenlik anahtarı alınamadı.");
+    const result = await response.json();
+    csrfToken = result.token;
+  })().finally(() => {
+    csrfTokenPromise = null;
+  });
+  return csrfTokenPromise;
 }
 
 async function apiRequest(path, options = {}, canRefresh = true, canRetryCsrf = true) {
+  const requestSessionVersion = authSessionVersion;
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers || {});
   let body = options.body;
@@ -135,7 +149,7 @@ async function apiRequest(path, options = {}, canRefresh = true, canRetryCsrf = 
   }
   if (response.status === 401 && canRefresh && !path.startsWith("/auth/")) {
     try {
-      await apiRequest("/auth/refresh", { method: "POST" }, false);
+      if (requestSessionVersion === authSessionVersion) await refreshSession();
       return apiRequest(path, options, false);
     } catch (error) {
       enterAuthScreen();
@@ -146,9 +160,48 @@ async function apiRequest(path, options = {}, canRefresh = true, canRetryCsrf = 
   return payload;
 }
 
+function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      await apiRequest("/auth/refresh", { method: "POST" }, false);
+      authSessionVersion++;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+async function runAuthAction(button, label, action) {
+  if (authActionInProgress || button.disabled) return;
+  authActionInProgress = true;
+
+  const buttons = [...authScreen.querySelectorAll("button")];
+  const previousStates = buttons.map((item) => ({
+    button: item,
+    disabled: item.disabled,
+    html: item.innerHTML
+  }));
+  buttons.forEach((item) => { item.disabled = true; });
+  button.innerHTML = `<svg class="auth-spinner" aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span>${label}</span>`;
+  button.setAttribute("aria-busy", "true");
+
+  try {
+    await action();
+  } finally {
+    previousStates.forEach(({ button: item, disabled, html }) => {
+      item.disabled = disabled;
+      item.innerHTML = html;
+      item.removeAttribute("aria-busy");
+    });
+    authActionInProgress = false;
+  }
+}
+
 function enterAuthScreen() {
   currentUser = null;
   previewMode = false;
+  closeAccountMenu();
   appShell.hidden = true;
   authScreen.hidden = false;
   document.querySelector("#loginPassword").value = "";
@@ -161,24 +214,20 @@ async function enterApp(user, isPreview = false) {
   authScreen.hidden = true;
   appShell.hidden = false;
   const isAdmin = user?.role === "Admin";
-  document.querySelector("#userNavigation").hidden = isAdmin;
-  document.querySelector("#adminNav").hidden = !isAdmin;
-  document.querySelector("#adminMenuLabel").hidden = !isAdmin;
-  document.querySelector("#openTransaction").hidden = isAdmin;
+  document.querySelector("#userNavigation").hidden = false;
+  document.querySelector("#adminAreaButton").hidden = !isAdmin;
+  closeAccountMenu();
   document.querySelector("#logoutButton").hidden = isPreview;
-  document.querySelector(".preview-pill").hidden = !isPreview;
   document.querySelector(".preview-notice").hidden = !isPreview;
   document.querySelector("#profileName").textContent = isPreview
     ? "Örnek görünüm"
     : user?.displayName || user?.email || "Hesabım";
   document.querySelector("#profileRole").textContent = isAdmin ? "Yönetici" : isPreview ? "Kaydedilmez" : "Kişisel hesabım";
-  document.querySelector(".avatar").textContent = (isPreview ? "Ö" : user?.displayName || user?.email || "H").trim().charAt(0).toLocaleUpperCase("tr");
-
-  if (isAdmin) {
-    navigateTo("admin");
-    await loadAdminSummary();
-    return;
-  }
+  document.querySelector("#accountEmail").textContent = isPreview
+    ? "Örnek görünüm"
+    : user?.email || "";
+  const avatarInitial = (isPreview ? "Ö" : user?.displayName || user?.email || "H").trim().charAt(0).toLocaleUpperCase("tr");
+  document.querySelector("#topbarAvatar").textContent = avatarInitial;
 
   navigateTo("overview");
   if (isPreview) {
@@ -194,6 +243,12 @@ async function enterApp(user, isPreview = false) {
     return;
   }
   await loadBudgetData();
+}
+
+function closeAccountMenu() {
+  document.querySelector("#accountMenuPanel").hidden = true;
+  document.querySelector("#accountMenuToggle").setAttribute("aria-expanded", "false");
+  document.querySelector("#accountMenuToggle").setAttribute("aria-label", "Hesap seçenekleri");
 }
 
 async function loadBudgetData() {
@@ -462,26 +517,12 @@ function updateSummary() {
   const currency = document.querySelector("#displayCurrency").value || "TRY";
   const now = new Date();
   const currentMonthKey = now.getFullYear() * 12 + now.getMonth();
-  const columns = [...document.querySelectorAll(".chart-column")];
-  const months = columns.map((column, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - (columns.length - index - 1), 1);
-    return {
-      key: date.getFullYear() * 12 + date.getMonth(),
-      label: date.toLocaleDateString("tr-TR", { month: "short" })
-    };
-  });
-  const monthly = new Map(months.map(({ key }) => [key, { income: 0, expense: 0 }]));
   const totals = { income: 0, expense: 0, balance: 0 };
   let spent = 0;
   for (const item of transactions) {
     if (item.currency !== currency) continue;
     const entryDate = new Date(`${item.date}T12:00:00`);
     const monthKey = entryDate.getFullYear() * 12 + entryDate.getMonth();
-    const month = monthly.get(monthKey);
-    if (month?.income !== undefined) {
-      if (item.type === "income") month.income += item.amount;
-      if (item.type === "expense") month.expense += item.amount;
-    }
     if (monthKey === currentMonthKey) {
       if (item.type === "income") totals.income += item.amount;
       if (item.type === "expense") {
@@ -503,23 +544,7 @@ function updateSummary() {
   const currencyBudgets = budgets.filter((budget) => budget.currency === currency);
   const budgetTotal = currencyBudgets.reduce((sum, budget) => sum + budget.amount, 0);
   document.querySelector("#budgetValue").textContent = formatAmount(Math.max(0, budgetTotal - spent), currency);
-  renderChart(columns, months, monthly);
   renderMonthlyReport(totals.income, totals.expense, currency);
-}
-
-function renderChart(columns, months, monthly) {
-  let maximum = 1;
-  for (const totals of monthly.values()) {
-    maximum = Math.max(maximum, totals.income, totals.expense);
-  }
-  columns.forEach((column, index) => {
-    column.classList.toggle("current", index === columns.length - 1);
-    column.querySelector("span").textContent = months[index].label;
-    const totals = monthly.get(months[index].key);
-    const bars = column.querySelectorAll(".bar");
-    bars[0].style.height = `${Math.max(2, totals.income / maximum * 87)}%`;
-    bars[1].style.height = `${Math.max(2, totals.expense / maximum * 87)}%`;
-  });
 }
 
 function renderBudgets() {
@@ -979,10 +1004,10 @@ async function showAdminAdmins() {
 }
 
 async function showAdminCategories() {
-  const result = showAdminMessage("Kategori önerileri", "Bu liste sadece yeni hesaplarda başlangıç önerisi olarak kullanılır.");
+  const result = showAdminMessage("Kategori şablonları", "Yeni kullanıcı kayıtları ve boş yönetici çalışma alanlarının ilk kurulumu için kullanılır; mevcut kişisel kategorileri değiştirmez.");
   const form = document.createElement("form");
   form.className = "admin-add-form";
-  form.innerHTML = `<label class="field-label">Kategori adı<input required maxlength="80"></label><label class="field-label">Tür<select><option value="expense">Gider</option><option value="income">Gelir</option></select></label><button class="primary-button" type="submit">Öneri ekle</button>`;
+  form.innerHTML = `<label class="field-label">Kategori adı<input required maxlength="80"></label><label class="field-label">Tür<select><option value="expense">Gider</option><option value="income">Gelir</option></select></label><button class="primary-button" type="submit">Şablon ekle</button>`;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const fields = form.querySelectorAll("input,select");
@@ -1051,9 +1076,6 @@ async function runAdminAction(action) {
       });
       return;
     }
-    if (action === "settings") {
-      showAdminMessage("Uygulama ayarları", "Gizli bağlantı bilgileri ve anahtarlar yalnızca sunucu ortam ayarlarında tutulur.");
-    }
   } catch (error) {
     showToast(error.message);
   }
@@ -1069,7 +1091,44 @@ document.querySelectorAll("[data-open-transaction], #openTransaction, #emptyAddT
   .forEach((button) => button.addEventListener("click", openTransactionDialog));
 document.querySelectorAll("[data-close-dialog]")
   .forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
-document.querySelector("#menuToggle").addEventListener("click", () => document.querySelector("#sidebar").classList.toggle("open"));
+document.querySelector("#menuToggle").addEventListener("click", (event) => {
+  const sidebar = document.querySelector("#sidebar");
+  sidebar.classList.toggle("open");
+  const isOpen = sidebar.classList.contains("open");
+  document.querySelector("#sidebarBackdrop").hidden = !isOpen;
+  event.currentTarget.setAttribute("aria-expanded", String(isOpen));
+  event.currentTarget.setAttribute("aria-label", isOpen ? "Menüyü kapat" : "Menüyü aç");
+});
+document.querySelector("#accountMenuToggle").addEventListener("click", (event) => {
+  const panel = document.querySelector("#accountMenuPanel");
+  const isOpen = panel.hidden;
+  panel.hidden = !isOpen;
+  event.currentTarget.setAttribute("aria-expanded", String(isOpen));
+  event.currentTarget.setAttribute("aria-label", isOpen ? "Hesap menüsünü kapat" : "Hesap seçenekleri");
+});
+document.querySelector("#adminAreaButton").addEventListener("click", () => {
+  const isOnAdminView = document.querySelector("#view-admin").classList.contains("active");
+  closeAccountMenu();
+  navigateTo(isOnAdminView ? "overview" : "admin");
+});
+document.querySelector("#sidebarBackdrop").addEventListener("click", () => {
+  document.querySelector("#sidebar").classList.remove("open");
+  document.querySelector("#sidebarBackdrop").hidden = true;
+  document.querySelector("#menuToggle").setAttribute("aria-expanded", "false");
+  document.querySelector("#menuToggle").setAttribute("aria-label", "Menüyü aç");
+});
+document.addEventListener("click", (event) => {
+  if (!document.querySelector("#accountMenu").contains(event.target)) closeAccountMenu();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeAccountMenu();
+    document.querySelector("#sidebar").classList.remove("open");
+    document.querySelector("#sidebarBackdrop").hidden = true;
+    document.querySelector("#menuToggle").setAttribute("aria-expanded", "false");
+    document.querySelector("#menuToggle").setAttribute("aria-label", "Menüyü aç");
+  }
+});
 document.querySelector(".notice-close").addEventListener("click", () => document.querySelector(".preview-notice").hidden = true);
 document.querySelectorAll("[data-entry-type]").forEach((button) => {
   button.addEventListener("click", () => updateEntryType(button.dataset.entryType));
@@ -1119,7 +1178,9 @@ document.querySelectorAll(".theme-choice").forEach((button) => {
   });
 });
 document.querySelectorAll("[data-admin-action]").forEach((button) => {
-  button.addEventListener("click", () => runAdminAction(button.dataset.adminAction));
+  button.addEventListener("click", () => {
+    runAdminAction(button.dataset.adminAction);
+  });
 });
 
 document.querySelectorAll("[data-auth-mode]").forEach((button) => {
@@ -1127,78 +1188,92 @@ document.querySelectorAll("[data-auth-mode]").forEach((button) => {
 });
 document.querySelector("#loginForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    await apiRequest("/auth/login", {
-      method: "POST",
-      body: { email: document.querySelector("#loginEmail").value, password: document.querySelector("#loginPassword").value }
-    }, false);
-    const user = await apiRequest("/auth/me", {}, false);
-    await enterApp(user);
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(event.currentTarget.querySelector('[type="submit"]'), "Giriş yapılıyor...", async () => {
+    try {
+      await apiRequest("/auth/login", {
+        method: "POST",
+        body: { email: document.querySelector("#loginEmail").value, password: document.querySelector("#loginPassword").value }
+      }, false);
+      authSessionVersion++;
+      const user = await apiRequest("/auth/me", {}, false);
+      await enterApp(user);
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#registerForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    const email = document.querySelector("#registerEmail").value;
-    await apiRequest("/auth/register", {
-      method: "POST",
-      body: { email, password: document.querySelector("#registerPassword").value, displayName: document.querySelector("#registerName").value || null }
-    }, false);
-    document.querySelector("#verifyEmail").value = email;
-    setAuthMode("verify");
-    showAuthMessage("Doğrulama kodunu e-postana gönderdik.");
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(event.currentTarget.querySelector('[type="submit"]'), "Kayıt oluşturuluyor...", async () => {
+    try {
+      const email = document.querySelector("#registerEmail").value;
+      await apiRequest("/auth/register", {
+        method: "POST",
+        body: { email, password: document.querySelector("#registerPassword").value, displayName: document.querySelector("#registerName").value || null }
+      }, false);
+      document.querySelector("#verifyEmail").value = email;
+      setAuthMode("verify");
+      showAuthMessage("Doğrulama kodunu e-postana gönderdik.");
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#verifyForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    await apiRequest("/auth/verify-email", {
-      method: "POST",
-      body: { email: document.querySelector("#verifyEmail").value, code: document.querySelector("#verifyCode").value }
-    }, false);
-    setAuthMode("login");
-    document.querySelector("#loginEmail").value = document.querySelector("#verifyEmail").value;
-    showAuthMessage("E-posta adresin doğrulandı. Giriş yapabilirsin.");
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(event.currentTarget.querySelector('[type="submit"]'), "Doğrulanıyor...", async () => {
+    try {
+      await apiRequest("/auth/verify-email", {
+        method: "POST",
+        body: { email: document.querySelector("#verifyEmail").value, code: document.querySelector("#verifyCode").value }
+      }, false);
+      setAuthMode("login");
+      document.querySelector("#loginEmail").value = document.querySelector("#verifyEmail").value;
+      showAuthMessage("E-posta adresin doğrulandı. Giriş yapabilirsin.");
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#resendVerification").addEventListener("click", async () => {
-  try {
-    await apiRequest("/auth/resend-verification", { method: "POST", body: { email: document.querySelector("#verifyEmail").value } }, false);
-    showAuthMessage("E-posta kayıtlıysa yeni kod gönderdik.");
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(document.querySelector("#resendVerification"), "Gönderiliyor...", async () => {
+    try {
+      await apiRequest("/auth/resend-verification", { method: "POST", body: { email: document.querySelector("#verifyEmail").value } }, false);
+      showAuthMessage("E-posta kayıtlıysa yeni kod gönderdik.");
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#forgotForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    await apiRequest("/auth/forgot-password", { method: "POST", body: { email: document.querySelector("#forgotEmail").value } }, false);
-    showAuthMessage("E-posta kayıtlıysa şifre yenileme bağlantısı gönderdik.");
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(event.currentTarget.querySelector('[type="submit"]'), "Gönderiliyor...", async () => {
+    try {
+      await apiRequest("/auth/forgot-password", { method: "POST", body: { email: document.querySelector("#forgotEmail").value } }, false);
+      showAuthMessage("E-posta kayıtlıysa şifre yenileme bağlantısı gönderdik.");
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#resetForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  try {
-    await apiRequest("/auth/reset-password", {
-      method: "POST",
-      body: {
-        email: document.querySelector("#resetEmail").value,
-        code: document.querySelector("#resetCode").value,
-        password: document.querySelector("#resetPassword").value
-      }
-    }, false);
-    setAuthMode("login");
-    document.querySelector("#loginEmail").value = document.querySelector("#resetEmail").value;
-    showAuthMessage("Şifren güncellendi. Giriş yapabilirsin.");
-  } catch (error) { showAuthMessage(error.message, true); }
+  await runAuthAction(event.currentTarget.querySelector('[type="submit"]'), "Güncelleniyor...", async () => {
+    try {
+      await apiRequest("/auth/reset-password", {
+        method: "POST",
+        body: {
+          email: document.querySelector("#resetEmail").value,
+          code: document.querySelector("#resetCode").value,
+          password: document.querySelector("#resetPassword").value
+        }
+      }, false);
+      setAuthMode("login");
+      document.querySelector("#loginEmail").value = document.querySelector("#resetEmail").value;
+      showAuthMessage("Şifren güncellendi. Giriş yapabilirsin.");
+    } catch (error) { showAuthMessage(error.message, true); }
+  });
 });
 document.querySelector("#guestPreview").addEventListener("click", () => enterApp(null, true));
-document.querySelector("#logoutButton").addEventListener("click", async () => {
+async function logout() {
   try {
     await apiRequest("/auth/logout", { method: "POST" }, false);
   } catch (error) {
     showToast(error.message);
   }
   enterAuthScreen();
-});
+}
+document.querySelector("#logoutButton").addEventListener("click", logout);
 document.querySelector("#exportCsv").addEventListener("click", () => {
   if (previewMode) return showToast("Örnek görünümden dosya indirilemez.");
   window.location.href = "/api/reports/export?format=csv";
@@ -1208,7 +1283,6 @@ document.querySelector("#exportJson").addEventListener("click", () => {
   window.location.href = "/api/reports/export?format=json";
 });
 
-document.querySelector("#footerYear").textContent = new Date().getFullYear();
 document.querySelector("#todayLabel").textContent = new Date()
   .toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" }).toLocaleUpperCase("tr");
 
@@ -1231,7 +1305,7 @@ async function restoreSession() {
       user = await apiRequest("/auth/me", {}, false);
     } catch (error) {
       if (error.status !== 401) throw error;
-      await apiRequest("/auth/refresh", { method: "POST" }, false);
+      await refreshSession();
       user = await apiRequest("/auth/me", {}, false);
     }
     await enterApp(user);
