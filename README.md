@@ -1,130 +1,96 @@
 # DailyBudget
 
-Kişisel bütçe uygulaması; .NET 10 API, statik web arayüzü ve Onion mimarisi
-kullanır.
+Kişisel bütçe takip uygulaması. Yerel kullanım ve uygulamanın canlı ortamda nasıl
+çalıştığı ayrı ayrı anlatılır.
 
-## Katmanlar
+## Yerelde çalıştırma
 
-- `src/Domain`: uygulama kuralları ve temel varlıklar.
-- `src/Application`: servis sözleşmeleri ve DTO'lar.
-- `src/Infrastructure`: PostgreSQL/EF Core, kimlik doğrulama, Brevo ve piyasa
-  verisi bağlantıları.
-- `src/Presentation`: HTTP API ve `wwwroot` altındaki arayüz.
-- `tests`: test projeleri için ayrılmıştır; henüz test projesi içermez.
+### Gerekenler
 
-Bağımlılıklar içe doğrudur: Domain bağımsızdır, Application Domain'i kullanır,
-Infrastructure Application ve Domain'i uygular, Presentation bu katmanları
-birleştirir.
+- Docker Desktop ve Docker Compose
+- Brevo API anahtarı ve doğrulanmış gönderici e-postası
+- Piyasa verileri için yerel veya canlı IntegrationHub adresi
 
-## Gereksinimler
+Proje kökündeki `.env` dosyasına yerel ayarları gir. Bu dosya Git'e eklenmez.
 
-- .NET 10 SDK
-- Kullanıcı ve yönetim verileri için iki PostgreSQL bağlantı dizgesi; uygulama
-  eksik veritabanlarını oluşturabilen bir PostgreSQL rolü kullanmalıdır
-- Brevo API hesabı
-- IntegrationHub piyasa verisi API adresi
-
-Gizli değerleri kaynak koduna veya tarayıcıya koyma. Uygulamayı başlatmadan önce
-aşağıdaki yapılandırmayı ortam değişkenleriyle veya güvenli bir secret deposuyla
-sağla:
-
-| Ayar | Açıklama |
+| Değişken | Yerel değer |
 | --- | --- |
-| `ConnectionStrings__UserDbConnection` | Kullanıcı veritabanı bağlantısı |
-| `ConnectionStrings__AdminDbConnection` | Yönetim veritabanı bağlantısı |
-| `Auth__SigningKey` | En az 32 baytlık imzalama anahtarı |
-| `EmailSettings__ApiKey` | Brevo API anahtarı |
-| `EmailSettings__FromEmail` | Doğrulanmış gönderici e-posta adresi |
-| `EmailSettings__PublicAppUrl` | Kullanıcının e-posta bağlantılarından açacağı uygulama adresi |
-| `MarketDataApi__BaseUrl` | IntegrationHub API'nin mutlak HTTP(S) adresi |
-| `AdminBootstrap__Email` | İlk yönetici hesabının e-posta adresi |
-| `AdminBootstrap__Password` | İlk yönetici hesabının başlangıç parolası |
-| `ASPNETCORE_ENVIRONMENT` | Canlı ortamda `Production` |
-| `PORT` | Render'ın uygulamaya yönlendirdiği port; aşağıdaki dağıtım ayarlarına bak |
+| `POSTGRES_USER` | `dailybudget` |
+| `POSTGRES_PASSWORD` | Yerel PostgreSQL için belirleyeceğin parola |
+| `USER_DB_NAME` | `dailybudget_user` |
+| `ADMIN_DB_NAME` | `dailybudget_admin` |
+| `USER_DB_PORT` | `5433` |
+| `ADMIN_DB_PORT` | `5434` |
+| `API_PORT` | `8081` |
+| `ASPNETCORE_ENVIRONMENT` | `Development` |
+| `Auth__SigningKey` | DailyBudget için üretilmiş, en az 32 baytlık gizli anahtar |
+| `EmailSettings__ApiKey` | Geçerli Brevo API anahtarı |
+| `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici |
+| `EmailSettings__FromName` | `DailyBudget` |
+| `EmailSettings__PublicAppUrl` | `http://localhost:8081` |
+| `MarketDataApi__BaseUrl` | Yerel IntegrationHub için `http://host.docker.internal:8080/` |
 
-`Auth__Issuer`, `Auth__Audience` ve `EmailSettings__FromName` isteğe bağlıdır.
-Yönetici başlangıç hesabı üretimde zorunludur. İlk yönetici eklendikten sonra
-başlangıç parolasını değiştirmek mevcut hesabı güncellemez; parolayı uygulama
-üzerinden değiştir.
+`Auth__SigningKey` için rastgele bir anahtar üret; daha önce açığa çıkmış Brevo
+anahtarını kullanma. IntegrationHub farklı portta çalışıyorsa
+`MarketDataApi__BaseUrl` adresini ona göre değiştir. İstersen `.env` dosyasına
+`AdminBootstrap__Email` ve `AdminBootstrap__Password` ekleyerek yerel yönetici
+hesabını da ilk açılışta oluşturabilirsin.
 
-## Çalıştırma
-
-### Docker Compose ile yerel çalışma
-
-Docker Desktop/Docker Compose yüklüyse:
+Proje kökünde çalıştır:
 
 ```powershell
-# .env içindeki yerel PostgreSQL parolasını, anahtarları, e-posta ve yönetici ayarlarını gir.
 docker compose up --build
 ```
 
-Uygulama `http://localhost:8081` adresinde, PostgreSQL veritabanları ise yerelde
-5433 ve 5434 portlarında açılır. Bu portlar, makinede kurulu PostgreSQL'in 5432
-portuyla çakışmaması için ayrıdır. Veriler Docker named volume'larında saklanır.
-`.env` içindeki `MarketDataApi__BaseUrl` canlı IntegrationHub adresini kullanır.
-Yerel IntegrationHub Compose kurulumu varsayılan 8080 portunda çalışıyorsa bu
-değeri `http://host.docker.internal:8080/` olarak değiştir. `.env` gizli değerler
-içerir; Git'e ekleme.
+Uygulama <http://localhost:8081>, sağlık kontrolü
+<http://localhost:8081/health> adresindedir. Veritabanları 5433 ve 5434
+portlarındadır. Migration'lar uygulama açılırken çalışır.
 
-### .NET ile doğrudan yerelde çalıştırma
-
-`.env` dosyası `dotnet run` tarafından kendiliğinden okunmaz. Yerel geliştirmede
-`dotnet user-secrets` veya ortam değişkenleriyle `ConnectionStrings`,
-`Auth:SigningKey`, `MarketDataApi` ve e-posta ayarlarını tanımla; sonra:
+Kapatmak için:
 
 ```powershell
-dotnet restore
-dotnet run --project src\Presentation\DailyBudget.Presentation.csproj
+docker compose down
 ```
 
-PostgreSQL bağlantı dizelerinde kullanıcı ve yönetici için hedef veritabanlarını
-belirt. Uygulama, eksik veritabanlarını aynı sunucudaki önce `neondb`, bu
-veritabanı yoksa `postgres` üzerinden otomatik oluşturur; bağlantı rolünün
-`CREATE DATABASE` yetkisi olmalıdır. Ardından migration'lar uygulanır.
-`/health` sağlık kontrolü sağlar.
+Docker volume'larını ayrıca silmediğin sürece veritabanı verileri korunur.
 
-### Canlıya alma
+## Canlıda sitem şu şekilde çalışıyor
 
-Dockerfile, .NET 10 uygulamasını `Production` ortamında `8080` portunda dinletir.
-Render'da Docker Web Service portunu da `8080` olarak ayarla. Aşağıdaki değerleri
-Render Environment bölümüne ekle; Render `.env` dosyasını otomatik yüklemez ve bu
-dosyayı Git'e yükleme:
+Canlı uygulama Render'da Docker Web Service olarak çalışır. Dockerfile proje
+kökündedir ve uygulama `Production` ortamında `8080` portunu dinler. Render
+`.env` dosyasını okumaz; aşağıdaki ayarlar Render servisinin **Environment**
+bölümünde tutulur:
 
-- `ConnectionStrings__UserDbConnection` ve `ConnectionStrings__AdminDbConnection`:
-  DailyBudget için ayrı hedef veritabanlarını belirt. Bağlantı rolü
-  `CREATE DATABASE` yetkisine sahip olmalı; uygulama eksik veritabanlarını önce
-  `neondb`, o yoksa `postgres` üzerinden oluşturup migration'ları çalıştırır.
-- `Auth__SigningKey`: en az 32 baytlık, yalnızca DailyBudget için kullanılan gizli
-  anahtar.
-- `EmailSettings__ApiKey`: Brevo'dan alınan geçerli API anahtarı. Daha önce
-  açığa çıkmış anahtarı iptal edip yenisini kullan.
-- `EmailSettings__FromEmail`: Brevo'da doğrulanmış gönderici adresi.
-- `EmailSettings__PublicAppUrl`: DailyBudget'in kendi herkese açık HTTPS adresi;
-  e-posta doğrulama ve parola bağlantıları bu adrese gider.
-- `MarketDataApi__BaseUrl`: IntegrationHub'ın canlı adresi:
-  `https://integrationhub-y0m3.onrender.com/`
-- `AdminBootstrap__Email` ve `AdminBootstrap__Password`: DailyBudget'in ilk
-  yöneticisi için ayrı bilgiler; üretimde ikisi de zorunludur.
-- `ASPNETCORE_ENVIRONMENT`: `Production`. Render'da `PORT` ve Web Service portunu
-  `8080` olarak ayarla.
+| Değişken | Canlı değer |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | `Production` |
+| `PORT` | `8080` |
+| `ConnectionStrings__UserDbConnection` | Neon'daki `dailybudget_user` veritabanı bağlantısı |
+| `ConnectionStrings__AdminDbConnection` | Neon'daki `dailybudget_admin` veritabanı bağlantısı |
+| `Auth__SigningKey` | Yalnızca canlı DailyBudget için üretilmiş, en az 32 baytlık gizli anahtar |
+| `EmailSettings__ApiKey` | Brevo'dan yenilenmiş API anahtarı |
+| `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici |
+| `EmailSettings__FromName` | `DailyBudget` |
+| `EmailSettings__PublicAppUrl` | Render'da oluşan DailyBudget'in kendi `https://...onrender.com` adresi |
+| `MarketDataApi__BaseUrl` | `https://integrationhub-y0m3.onrender.com/` |
+| `AdminBootstrap__Email` | Canlı DailyBudget ilk yöneticisinin e-postası |
+| `AdminBootstrap__Password` | Canlı ilk yönetici için güçlü ve ayrı parola |
 
-Yerel Compose PostgreSQL veritabanlarını canlı veri için kullanma. Neon bağlantı
-dizgelerini ve diğer sırları yalnızca Render'ın Environment bölümünde sakla.
+Render istekleri uygulamaya `8080` portundan iletilir. Neon bağlantılarındaki
+hedefler kullanıcı ve yönetim verileri için ayrıdır. Veritabanları yoksa uygulama
+`neondb` veya `postgres` üzerinden oluşturup migration'ları çalıştırır; Neon
+rolünün `CREATE DATABASE` yetkisi olmalıdır. Canlı yönetici e-posta ve parolası
+üretimde zorunludur.
 
-## Özellikler
+Render dış HTTPS isteğini konteynere HTTP ile iletir. Uygulama Render'da
+Production çalışırken `X-Forwarded-Proto` başlığını işler; CSRF ve güvenli
+çerezler dış isteği HTTPS olarak tanır. Bu ayar için ayrıca bir değişken girmen
+gerekmez.
 
-- E-posta doğrulamalı kayıt, giriş, parola yenileme ve oturum yenileme
-- Kullanıcı başına hesap, kategori, gelir/gider, transfer, bütçe, hedef ve düzenli
-  kayıtlar
-- Harcama bütçesinde haftalık/aylık dönem, isteğe bağlı kullanılmayan limit devri
-  ve dönem harcaması
-- Onay isteyen düzenli kayıtlar için bekleyenler listesi; otomatik kayıtlar
-  sunucu arka plan hizmetinde işlenir
-- Kullanıcı ve yönetici verileri için ayrı veritabanları; yönetici işlemleri
-  denetlenir ve yönetici kişisel hareket kayıtlarını listeleyemez
-- IntegrationHub piyasa verisine sunucu tarafından erişim
-- CSV/JSON dışa aktarma ve aylık rapor
+## Güvenlik
 
-PostgreSQL bağlantısı ve Brevo/IntegrationHub bilgileri olmadan uçtan uca servis
-testi yapılamaz. Şu anda test projeleri bulunmadığından API, kimlik doğrulama,
-bütçe devri ve düzenli kayıt akışları için otomatik testler ayrıca eklenmelidir.
+- `.env` dosyasını veya sırları GitHub'a yükleme. Yerel ayarları `.env` içinde,
+  canlı ayarları Render Environment bölümünde tut.
+- Yerel PostgreSQL veritabanlarını canlı kullanım için bağlama.
+- İlk yönetici oluşturulduktan sonra bootstrap parolasını değiştirmek mevcut
+  hesabın parolasını değiştirmez; parolayı uygulama içinden güncelle.

@@ -9,10 +9,13 @@ using DailyBudget.Infrastructure.Persistence;
 using DailyBudget.Presentation.Endpoints;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+var useRenderForwardedHeaders = builder.Environment.IsProduction() &&
+                                builder.Configuration.GetValue<bool>("RENDER");
 
 var signingKey = builder.Configuration["Auth:SigningKey"];
 if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey) < 32)
@@ -21,6 +24,16 @@ if (string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingK
 }
 
 builder.Services.AddInfrastructure(builder.Configuration);
+if (useRenderForwardedHeaders)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -98,6 +111,11 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+if (useRenderForwardedHeaders)
+{
+    app.UseForwardedHeaders();
+}
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 {
