@@ -64,25 +64,67 @@ public sealed class DatabaseInitializer(
                 throw new InvalidOperationException(
                     "AdminBootstrap:Email and AdminBootstrap:Password must be configured in production.");
             }
+        }
+        else
+        {
+            var existingAdmin = await adminDb.Admins.SingleOrDefaultAsync(x => x.Email == adminEmail, cancellationToken);
+            if (existingAdmin is null)
+            {
+                if (await userDb.Users.AnyAsync(x => x.Email == adminEmail, cancellationToken))
+                {
+                    throw new InvalidOperationException("The bootstrap administrator email is already used by a user account.");
+                }
 
+                adminDb.Admins.Add(new AdminAccount
+                {
+                    Email = adminEmail,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword, workFactor: 12)
+                });
+                await adminDb.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        await SeedAdminBudgetWorkspacesAsync(cancellationToken);
+    }
+
+    private async Task SeedAdminBudgetWorkspacesAsync(CancellationToken cancellationToken)
+    {
+        var adminIds = await adminDb.Admins.AsNoTracking()
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+        if (adminIds.Count == 0)
+        {
             return;
         }
 
-        var existingAdmin = await adminDb.Admins.SingleOrDefaultAsync(x => x.Email == adminEmail, cancellationToken);
-        if (existingAdmin is null)
+        var ownersWithCategories = await userDb.Categories
+            .Where(x => adminIds.Contains(x.UserId))
+            .Select(x => x.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var initializedOwners = ownersWithCategories.ToHashSet();
+        var templates = await adminDb.CategoryTemplates
+            .Where(x => x.IsActive)
+            .OrderBy(x => x.SortOrder)
+            .ToListAsync(cancellationToken);
+
+        foreach (var adminId in adminIds)
         {
-            if (await userDb.Users.AnyAsync(x => x.Email == adminEmail, cancellationToken))
+            if (initializedOwners.Contains(adminId))
             {
-                throw new InvalidOperationException("The bootstrap administrator email is already used by a user account.");
+                continue;
             }
 
-            adminDb.Admins.Add(new AdminAccount
+            // Admin IDs identify isolated budget workspaces in the user database.
+            userDb.Categories.AddRange(templates.Select(template => new BudgetCategory
             {
-                Email = adminEmail,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword, workFactor: 12)
-            });
-            await adminDb.SaveChangesAsync(cancellationToken);
+                UserId = adminId,
+                Name = template.Name,
+                Kind = template.Kind
+            }));
         }
+
+        await userDb.SaveChangesAsync(cancellationToken);
     }
 
     private static async Task EnsureDatabaseExistsAsync(

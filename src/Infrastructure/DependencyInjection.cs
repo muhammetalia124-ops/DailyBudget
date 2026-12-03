@@ -5,12 +5,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Hosting;
 
 namespace DailyBudget.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         var userConnection = configuration.GetConnectionString("UserDbConnection");
         var adminConnection = configuration.GetConnectionString("AdminDbConnection");
@@ -22,7 +26,14 @@ public static class DependencyInjection
 
         services.AddDbContext<UserDbContext>(options => options.UseNpgsql(userConnection));
         services.AddDbContext<AdminDbContext>(options => options.UseNpgsql(adminConnection));
-        services.AddHttpClient<IEmailSender, BrevoEmailSender>();
+        if (environment.IsDevelopment())
+        {
+            services.AddScoped<IEmailSender, DevelopmentEmailSender>();
+        }
+        else
+        {
+            services.AddHttpClient<IEmailSender, BrevoEmailSender>();
+        }
         services.AddHttpClient("MarketData", client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddMemoryCache();
         services.AddSingleton<IMarketDataService, MarketDataService>();

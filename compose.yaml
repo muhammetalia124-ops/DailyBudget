@@ -49,8 +49,8 @@ services:
       ConnectionStrings__UserDbConnection: "Host=postgres-user;Port=5432;Database=${USER_DB_NAME:-dailybudget_user};Username=${POSTGRES_USER:-dailybudget};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       ConnectionStrings__AdminDbConnection: "Host=postgres-admin;Port=5432;Database=${ADMIN_DB_NAME:-dailybudget_admin};Username=${POSTGRES_USER:-dailybudget};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       Auth__SigningKey: ${Auth__SigningKey:?Set Auth__SigningKey in .env}
-      EmailSettings__ApiKey: ${EmailSettings__ApiKey:?Set EmailSettings__ApiKey in .env}
-      EmailSettings__FromEmail: ${EmailSettings__FromEmail:?Set EmailSettings__FromEmail in .env}
+      EmailSettings__ApiKey: ${EmailSettings__ApiKey:-}
+      EmailSettings__FromEmail: ${EmailSettings__FromEmail:-}
       EmailSettings__FromName: ${EmailSettings__FromName:-DailyBudget}
       EmailSettings__PublicAppUrl: ${EmailSettings__PublicAppUrl:-http://localhost:8081}
       MarketDataApi__BaseUrl: ${MarketDataApi__BaseUrl:?Set MarketDataApi__BaseUrl in .env}

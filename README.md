@@ -1,96 +1,212 @@
 # DailyBudget
 
-Kişisel bütçe takip uygulaması. Yerel kullanım ve uygulamanın canlı ortamda nasıl
-çalıştığı ayrı ayrı anlatılır.
+DailyBudget, gelir ve giderleri günlük hayatta kolayca takip edebilmek için
+geliştirdiğim kişisel bütçe uygulaması. Amaç yalnızca yapılan harcamaları
+listelemek değil; hesapları, bütçeleri, düzenli ödemeleri ve birikim hedeflerini
+de aynı yerde tutup paranın nereye gittiğini daha anlaşılır hale getirmek.
+
+## Neler yapabiliyor?
+
+- E-posta ile hesap oluşturma, e-posta doğrulama, oturum açma ve şifre yenileme.
+- Birden fazla finansal hesap tanımlama; hesap türü ve para birimine göre
+  bakiyeleri takip etme.
+- Gelir, gider ve varlık hareketleri kaydetme; hesaplar arasında para aktarımı
+  yapma.
+- Harcamaları kategorilere ayırma ve yalnızca kendi bütçesinde geçerli olan
+  kategoriler oluşturma.
+- Kategorilere haftalık veya aylık harcama bütçeleri koyma; kullanılmayan
+  bütçenin sonraki döneme aktarılmasını seçme.
+- Birikim hedefleri tanımlama, hedef tutarı ve birikmiş miktarı izleme.
+- Tekrarlanan gelir ve gider kuralları oluşturma. Onay gerektiren kayıtlar
+  bekleyenler listesinde incelenebilir.
+- Aylık gelir-gider raporlarını görüntüleme; verileri JSON veya CSV olarak dışa
+  aktarma.
+- Döviz ve altın fiyatlarını IntegrationHub üzerinden sorgulama.
+- Renk temasını ve uygulamada kullanılan gösterim para birimini seçme.
+- Yönetici hesabıyla da normal bütçe alanını kullanma; sağ üstteki hesap
+  menüsünden ayrı yönetim alanını açarak kullanıcı ve yönetici hesaplarını,
+  kategori şablonlarını, denetim kayıtlarını ve fiyat hizmetini yönetme.
+
+## Kişisel kategoriler ve yönetim şablonları
+
+Uygulamadaki **Kategoriler** ekranı yalnızca giriş yapan hesabın bütçe
+kategorilerini değiştirir. Bu, yönetici hesabı için de geçerlidir: yönetici bu
+ekranda yalnızca kendi bütçe çalışma alanındaki kategorileri ekler, düzenler
+veya arşivler.
+
+Yönetim alanındaki **Kategori şablonları** ise ayrı bir listedir. Aktif
+şablonlar yeni kullanıcı hesapları oluşturulurken başlangıç kategorisi olarak
+kopyalanır. Uygulama başlangıcında henüz kategorisi olmayan yönetici çalışma
+alanı da aktif şablonlardan başlatılır. Şablon eklemek, düzenlemek veya devre
+dışı bırakmak mevcut kullanıcıların ya da yöneticilerin kişisel kategorilerini
+değiştirmez; şablonlar kişisel kategorilere canlı biçimde bağlı değildir.
+
+Örnek görünümde eklenen veriler kaydedilmez. Gerçek özet ve raporlar, kendi
+hesabında hareket ve bütçe kaydı oluşturdukça doldurulur.
+
+## Mimari ve kullanılan araçlar
+
+Proje, bağımlılıkların merkeze doğru aktığı Onion (katmanlı) mimariye göre
+düzenlendi:
+
+- `src/Domain`: bütçe, hesap, kullanıcı ve yönetici gibi temel varlıklar.
+- `src/Application`: uygulama servislerinin arayüzleri, DTO'lar ve uygulama
+  hataları.
+- `src/Infrastructure`: PostgreSQL/EF Core, kimlik doğrulama, e-posta ve piyasa
+  verisi entegrasyonları.
+- `src/Presentation`: ASP.NET Core API uçları ve `wwwroot` altındaki web
+  arayüzü.
+
+Domain katmanı dış araçlara bağlı değildir. Veri erişimi ve harici servisler
+Infrastructure'da, HTTP ve arayüz tarafı ise Presentation katmanındadır.
+Normal kullanıcı hesapları ve bütçe çalışma alanları `UserDb` veritabanında;
+yönetici hesapları ve yönetim verileri `AdminDb` veritabanında tutulur.
+Yöneticinin kişisel bütçe kayıtları da `UserDb` içinde, kendi yönetici kimliğiyle
+ayrılmış bir çalışma alanındadır. Bütçe API'si hem kullanıcı hem yönetici için
+yalnızca oturum sahibinin kimliğiyle çalışır. Ayrı yönetim API'si hesap ve
+uygulama yönetimi içindir; diğer kullanıcıların kişisel hareketlerini listelemez.
+
+Uygulama .NET 10, ASP.NET Core, Entity Framework Core, PostgreSQL, Docker Compose
+ve düz HTML/CSS/JavaScript kullanır. E-posta gönderimi Brevo, döviz ve altın
+fiyatları IntegrationHub üzerinden yapılır.
 
 ## Yerelde çalıştırma
 
-### Gerekenler
+### Bilgisayardaki PostgreSQL ile
 
-- Docker Desktop ve Docker Compose
-- Brevo API anahtarı ve doğrulanmış gönderici e-postası
-- Piyasa verileri için yerel veya canlı IntegrationHub adresi
+Gerekenler:
 
-Proje kökündeki `.env` dosyasına yerel ayarları gir. Bu dosya Git'e eklenmez.
+- .NET 10 SDK
+- PostgreSQL
 
-| Değişken | Yerel değer |
+Yerel geliştirme ortamında Brevo kullanılmaz. E-posta doğrulama ve şifre
+yenileme mesajları gönderilmek yerine `dotnet run` çıktısında önizleme olarak
+görünür; içindeki kodu veya bağlantıyı kopyalayıp ekranda kullanabilirsin.
+
+Bu bilgisayarda PostgreSQL bağlantıları ve uygulamanın imza anahtarı .NET User
+Secrets içinde hazır. VS Code'da yeni terminal açıp şunu çalıştırman yeterli:
+
+```powershell
+dotnet run
+```
+
+Komutu proje kökünden başka bir terminalde çalıştırıyorsan:
+
+```powershell
+dotnet run --project src\Presentation\DailyBudget.Presentation.csproj
+```
+
+Uygulama <http://localhost:5182>, sağlık kontrolü
+<http://localhost:5182/health> adresindedir. Geliştirme profili User Secrets
+ayarlarını yükler. Veritabanı migration'ları uygulama açılırken kontrol edilir.
+Eksik veritabanları, bağlanan PostgreSQL rolünün veritabanı oluşturma yetkisi
+varsa otomatik oluşturulur.
+
+Başka bir bilgisayarda önce PostgreSQL bağlantılarını ve uygulama için ayrı,
+güçlü bir imza anahtarını User Secrets'a kaydet:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:UserDbConnection" "Host=localhost;Port=5432;Database=dailybudget_user;Username=POSTGRES_KULLANICIN;Password=POSTGRES_PAROLAN" --project src\Presentation\DailyBudget.Presentation.csproj
+dotnet user-secrets set "ConnectionStrings:AdminDbConnection" "Host=localhost;Port=5432;Database=dailybudget_admin;Username=POSTGRES_KULLANICIN;Password=POSTGRES_PAROLAN" --project src\Presentation\DailyBudget.Presentation.csproj
+dotnet user-secrets set "Auth:SigningKey" "EN_AZ_32_BAYTLIK_GIZLI_ANAHTAR" --project src\Presentation\DailyBudget.Presentation.csproj
+```
+
+Yerel e-posta önizlemesindeki bağlantıların doğru adrese gitmesi için uygulama
+adresini User Secrets'a ekle. Piyasa verisi ayarı da yerel entegrasyon
+özellikleri için kullanılır:
+
+```powershell
+dotnet user-secrets set "EmailSettings:PublicAppUrl" "http://localhost:5182" --project src\Presentation\DailyBudget.Presentation.csproj
+dotnet user-secrets set "MarketDataApi:BaseUrl" "https://integrationhub-y0m3.onrender.com/" --project src\Presentation\DailyBudget.Presentation.csproj
+```
+
+`dotnet run` `.env` dosyasını kendiliğinden okumaz. Bu çalışma şeklinde ayarlar
+User Secrets'tan ve geliştirme profilinden alınır. `Development` ortamında
+uygulama e-postayı dışarı göndermez; doğrulama kodları ve bağlantılar yalnızca
+yerel terminal günlüğünde görünür.
+
+### Docker Compose ile
+
+Kendi PostgreSQL kurulumun yerine Compose'un iki veritabanı konteynerini
+kullanmak istersen, proje kökündeki `.env` dosyasını doldur. Yerel Compose
+kullanımı için `POSTGRES_PASSWORD`, `Auth__SigningKey` ve
+`MarketDataApi__BaseUrl` gereklidir. `.env` geliştirme bilgisayarında kalır ve
+Git'e eklenmez.
+
+| Değişken | Ne için kullanılır |
 | --- | --- |
-| `POSTGRES_USER` | `dailybudget` |
-| `POSTGRES_PASSWORD` | Yerel PostgreSQL için belirleyeceğin parola |
-| `USER_DB_NAME` | `dailybudget_user` |
-| `ADMIN_DB_NAME` | `dailybudget_admin` |
-| `USER_DB_PORT` | `5433` |
-| `ADMIN_DB_PORT` | `5434` |
-| `API_PORT` | `8081` |
-| `ASPNETCORE_ENVIRONMENT` | `Development` |
-| `Auth__SigningKey` | DailyBudget için üretilmiş, en az 32 baytlık gizli anahtar |
-| `EmailSettings__ApiKey` | Geçerli Brevo API anahtarı |
-| `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici |
-| `EmailSettings__FromName` | `DailyBudget` |
-| `EmailSettings__PublicAppUrl` | `http://localhost:8081` |
-| `MarketDataApi__BaseUrl` | Yerel IntegrationHub için `http://host.docker.internal:8080/` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | Compose PostgreSQL konteynerlerinin yerel kullanıcı bilgileri |
+| `USER_DB_NAME`, `ADMIN_DB_NAME` | Kullanıcı ve yönetici veritabanlarının adları |
+| `USER_DB_PORT`, `ADMIN_DB_PORT` | PostgreSQL portları; varsayılan olarak `5433` ve `5434` |
+| `API_PORT` | Web uygulamasının yerel portu; varsayılan `8081` |
+| `ASPNETCORE_ENVIRONMENT` | Yerel kullanımda `Development` |
+| `Auth__SigningKey` | Bu uygulama için en az 32 baytlık gizli anahtar |
+| `EmailSettings__PublicAppUrl` | Yerel web adresi; `http://localhost:8081` |
+| `MarketDataApi__BaseUrl` | IntegrationHub adresi |
+| `AdminBootstrap__Email`, `AdminBootstrap__Password` | Boş yönetici veritabanında ilk yöneticiyi oluşturmak için |
 
-`Auth__SigningKey` için rastgele bir anahtar üret; daha önce açığa çıkmış Brevo
-anahtarını kullanma. IntegrationHub farklı portta çalışıyorsa
-`MarketDataApi__BaseUrl` adresini ona göre değiştir. İstersen `.env` dosyasına
-`AdminBootstrap__Email` ve `AdminBootstrap__Password` ekleyerek yerel yönetici
-hesabını da ilk açılışta oluşturabilirsin.
+Compose ortamı `Development` olduğu sürece doğrulama ve şifre yenileme
+mesajları konteyner günlüğüne yazılır; dışarı e-posta gönderilmez. İçeriği
+görmek için `docker compose logs -f app` komutunu kullan. Brevo yalnızca canlı
+`Production` ortamında kullanılır.
 
-Proje kökünde çalıştır:
+Compose'u proje kökünden başlat:
 
 ```powershell
 docker compose up --build
 ```
 
 Uygulama <http://localhost:8081>, sağlık kontrolü
-<http://localhost:8081/health> adresindedir. Veritabanları 5433 ve 5434
-portlarındadır. Migration'lar uygulama açılırken çalışır.
-
-Kapatmak için:
+<http://localhost:8081/health> adresindedir. Durdurmak için:
 
 ```powershell
 docker compose down
 ```
 
-Docker volume'larını ayrıca silmediğin sürece veritabanı verileri korunur.
+Veritabanı verileri Docker volume'larında tutulur. `docker compose down`
+volume'ları silmez.
+
+`AdminBootstrap__Email` ve `AdminBootstrap__Password` yalnızca yönetici hesabı
+henüz yoksa yeni hesap oluşturur; mevcut yöneticinin parolasını değiştirmez.
+Bu değerleri kaynak koduna veya README'ye koyma.
 
 ## Canlıda sitem şu şekilde çalışıyor
 
 Canlı uygulama Render'da Docker Web Service olarak çalışır. Dockerfile proje
-kökündedir ve uygulama `Production` ortamında `8080` portunu dinler. Render
-`.env` dosyasını okumaz; aşağıdaki ayarlar Render servisinin **Environment**
-bölümünde tutulur:
+kökündedir ve servis `Production` ortamında `8080` portunu dinler. Render `.env`
+dosyasını kullanmaz; canlı ayarlar Render servisinin **Environment** bölümünde
+tutulur:
 
-| Değişken | Canlı değer |
+| Değişken | Canlıda kullanıldığı yer |
 | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 | `PORT` | `8080` |
-| `ConnectionStrings__UserDbConnection` | Neon'daki `dailybudget_user` veritabanı bağlantısı |
-| `ConnectionStrings__AdminDbConnection` | Neon'daki `dailybudget_admin` veritabanı bağlantısı |
-| `Auth__SigningKey` | Yalnızca canlı DailyBudget için üretilmiş, en az 32 baytlık gizli anahtar |
-| `EmailSettings__ApiKey` | Brevo'dan yenilenmiş API anahtarı |
-| `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici |
+| `ConnectionStrings__UserDbConnection` | Neon kullanıcı veritabanı bağlantısı |
+| `ConnectionStrings__AdminDbConnection` | Neon yönetici veritabanı bağlantısı |
+| `Auth__SigningKey` | Canlı ortam için ayrı, en az 32 baytlık gizli anahtar |
+| `EmailSettings__ApiKey` | Güncel Brevo API anahtarı |
+| `EmailSettings__FromEmail` | Brevo'da doğrulanmış gönderici adresi |
 | `EmailSettings__FromName` | `DailyBudget` |
-| `EmailSettings__PublicAppUrl` | Render'da oluşan DailyBudget'in kendi `https://dailybudget-teon.onrender.com` adresi |
+| `EmailSettings__PublicAppUrl` | `https://dailybudget-teon.onrender.com` |
 | `MarketDataApi__BaseUrl` | `https://integrationhub-y0m3.onrender.com/` |
-| `AdminBootstrap__Email` | Canlı DailyBudget ilk yöneticisinin e-postası |
-| `AdminBootstrap__Password` | Canlı ilk yönetici için güçlü ve ayrı parola |
+| `AdminBootstrap__Email`, `AdminBootstrap__Password` | İlk canlı yöneticiyi oluşturmak için |
 
-Render istekleri uygulamaya `8080` portundan iletilir. Neon bağlantılarındaki
-hedefler kullanıcı ve yönetim verileri için ayrıdır. Veritabanları yoksa uygulama
-`neondb` veya `postgres` üzerinden oluşturup migration'ları çalıştırır; Neon
-rolünün `CREATE DATABASE` yetkisi olmalıdır. Canlı yönetici e-posta ve parolası
-üretimde zorunludur.
+Canlı kullanıcı ve yönetici verileri Neon'da ayrı veritabanlarında tutulur.
+Veritabanı yoksa uygulama `neondb` veya `postgres` bakım veritabanına bağlanıp
+oluşturmayı ve migration'ları çalıştırmayı dener; kullanılan Neon rolünün
+`CREATE DATABASE` yetkisi olmalıdır.
 
-Render dış HTTPS isteğini konteynere HTTP ile iletir. Uygulama Render'da
-Production çalışırken `X-Forwarded-Proto` başlığını işler; CSRF ve güvenli
-çerezler dış isteği HTTPS olarak tanır. Bu ayar için ayrıca bir değişken girmen
-gerekmez.
+Render dışarıdan gelen HTTPS isteğini konteynere HTTP olarak iletir. Uygulama
+Production'da Render'ın `X-Forwarded-Proto` başlığını işler; böylece güvenli
+çerezler ve CSRF kontrolü dışarıdan gelen isteğin HTTPS olduğunu doğru tanır.
 
-## Güvenlik
+## Güvenlik notları
 
-- `.env` dosyasını veya sırları GitHub'a yükleme. Yerel ayarları `.env` içinde,
-  canlı ayarları Render Environment bölümünde tut.
-- Yerel PostgreSQL veritabanlarını canlı kullanım için bağlama.
+- `.env` yerel gizli ayar dosyasıdır. Git tarafından yok sayılır; GitHub'a
+  yükleme veya başkalarıyla paylaşma.
+- Canlı sırları Render Environment bölümünde tut; yerel parolaları ve anahtarları
+  canlı ortamda tekrar kullanma.
 - İlk yönetici oluşturulduktan sonra bootstrap parolasını değiştirmek mevcut
-  hesabın parolasını değiştirmez; parolayı uygulama içinden güncelle.
+  hesabı etkilemez. Yönetici parolasını değiştirmek için uygulamadaki hesap
+  yönetimini kullan.
+- E-posta doğrulama ve şifre yenileme için çalışan bir Brevo API anahtarı gerekir.
