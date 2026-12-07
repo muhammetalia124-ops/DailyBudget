@@ -1,18 +1,10 @@
-using System.Collections.Concurrent;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using DailyBudget.Application.Abstractions;
-using DailyBudget.Domain.Constants;
 using Microsoft.Extensions.Options;
 
 namespace DailyBudget.Infrastructure.Services;
 
-/// <summary>
-/// Güncel altın/döviz fiyatları. API'den gelen cevabı okuyan TEK yer burasıdır.
-/// Sonucu CacheMinutes boyunca bellekte tutar, her istekte API çağrılmaz.
-/// Adres boşsa veya API hata verirse uygulama çökmez; Success=false döner.
-/// </summary>
 public class ExchangeRateService : IExchangeRateService
 {
     private readonly IHttpClientFactory _httpFactory;
@@ -53,7 +45,7 @@ public class ExchangeRateService : IExchangeRateService
                 return ExchangeRateResult.Failure("Güncel kur alınamadı.", now);
             }
 
-            var prices = await FetchAsync(ct);
+            var prices = await FetchFromIntegrationHubAsync(ct);
             if (prices.Count == 0)
                 return ExchangeRateResult.Failure("Güncel kur alınamadı.", now);
 
@@ -63,9 +55,9 @@ public class ExchangeRateService : IExchangeRateService
         }
         catch (Exception ex)
         {
-            _logger.Warn("Döviz API çağrısı başarısız: {Message}", ex.Message);
-            // Eski önbellek varsa onu kullanmaya devam et.
-            if (snapshot is not null) return snapshot with { FromCache = true, Message = "Güncel kur alınamadı (son bilinen değerler)." };
+            _logger.Warn("IntegrationHub kur çağrısı başarısız: {Message}", ex.Message);
+            if (snapshot is not null)
+                return snapshot with { FromCache = true, Message = "Güncel kur alınamadı (son bilinen değerler)." };
             return ExchangeRateResult.Failure("Güncel kur alınamadı.", _clock.UtcNow);
         }
         finally
@@ -74,39 +66,52 @@ public class ExchangeRateService : IExchangeRateService
         }
     }
 
-    private async Task<Dictionary<string, decimal>> FetchAsync(CancellationToken ct)
+    private async Task<Dictionary<string, decimal>> FetchFromIntegrationHubAsync(CancellationToken ct)
     {
         var client = _httpFactory.CreateClient("ExchangeApi");
-        var timeout = _settings.TimeoutSeconds > 0 ? _settings.TimeoutSeconds : 10;
+        var timeout = _settings.TimeoutSeconds > 0 ? _settings.TimeoutSeconds : 45; // Render uyku süresi için 45 sn
         client.Timeout = TimeSpan.FromSeconds(timeout);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, _settings.BaseUrl);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        var baseUrl = _settings.BaseUrl.TrimEnd('/');
+
+        // 1. Adım: X-App-Secret ile JWT Access Token al
+        string? accessToken = null;
         if (!string.IsNullOrWhiteSpace(_settings.ApiKey))
         {
-            // API anahtarını bekleyen servisler için iki yaygın başlık birlikte gönderilir.
-            request.Headers.TryAddWithoutValidation("X-Api-Key", _settings.ApiKey);
-            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _settings.ApiKey);
+            using var loginReq = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/auth/auto-login");
+            loginReq.Headers.TryAddWithoutValidation("X-App-Secret", _settings.ApiKey);
+            loginReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+            using var loginRes = await client.SendAsync(loginReq, ct);
+            if (!loginRes.IsSuccessStatusCode)
+            {
+                _logger.Warn("IntegrationHub auto-login başarısız. HTTP {Status}", (int)loginRes.StatusCode);
+                return new Dictionary<string, decimal>();
+            }
+
+            var loginJson = await loginRes.Content.ReadAsStringAsync(ct);
+            using var loginDoc = JsonDocument.Parse(loginJson);
+            accessToken = GetString(loginDoc.RootElement, "accessToken")
+                          ?? GetString(loginDoc.RootElement, "token");
         }
 
-        using var response = await client.SendAsync(request, ct);
-        if (!response.IsSuccessStatusCode)
+        // 2. Adım: JWT Token ile /api/search/shared-data üzerinden kurları çek
+        using var dataReq = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/search/shared-data");
+        dataReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (!string.IsNullOrWhiteSpace(accessToken))
+            dataReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        using var dataRes = await client.SendAsync(dataReq, ct);
+        if (!dataRes.IsSuccessStatusCode)
         {
-            _logger.Warn("Döviz API HTTP {Status}.", (int)response.StatusCode);
+            _logger.Warn("IntegrationHub shared-data başarısız. HTTP {Status}", (int)dataRes.StatusCode);
             return new Dictionary<string, decimal>();
         }
 
-        var json = await response.Content.ReadAsStringAsync(ct);
+        var json = await dataRes.Content.ReadAsStringAsync(ct);
         return Parse(json);
     }
 
-    /// <summary>
-    /// VARSAYILAN CEVAP: { "USD": 35.2, "EUR": 40.1, "GOLD": 3000 }
-    /// Değerler 1 birim için TL fiyatıdır (1 gram altın = "GOLD").
-    /// Kendi API'ne göre burayı değiştir: aşağıdaki ParseResponse kökünü
-    /// (ör. { "data": { ... } } veya dizi hâlinde cevap) kendi yapına uyarlayın.
-    /// Türkçe ondalık virgül ("35,2") de desteklenir.
-    /// </summary>
     private Dictionary<string, decimal> Parse(string json)
     {
         var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
@@ -117,15 +122,11 @@ public class ExchangeRateService : IExchangeRateService
         }
         catch (JsonException ex)
         {
-            _logger.Warn("Döviz API cevabı okunamadı: {Message}", ex.Message);
+            _logger.Warn("IntegrationHub cevabı okunamadı: {Message}", ex.Message);
         }
         return result;
     }
 
-    /* ==== KENDİ API'NE GÖRE BURAYI DEĞİŞTİR ====
-       Aşağıdaki metot, kök nesnede (veya "data"/"rates"/"prices" alt nesnesinde)
-       "KOD": sayı şeklindeki alanları okur. Dizin şeklinde cevap dönerse
-       (ör. [{"code":"USD","value":35.2}]) buraya ilgili kol okuma eklenmelidir. */
     private static void ReadRoot(JsonElement root, Dictionary<string, decimal> result)
     {
         if (root.ValueKind == JsonValueKind.Array)
@@ -133,50 +134,82 @@ public class ExchangeRateService : IExchangeRateService
             foreach (var item in root.EnumerateArray())
             {
                 if (item.ValueKind != JsonValueKind.Object) continue;
-                var code = GetString(item, "code") ?? GetString(item, "symbol") ?? GetString(item, "currency");
-                var value = GetNumber(item, "value") ?? GetNumber(item, "price") ?? GetNumber(item, "rate") ?? GetNumber(item, "buy");
-                if (code is not null && value is not null) result[NormalizeCode(code)] = value.Value;
+
+                // IntegrationHub SharedApiData kayıt yapısı
+                var key = GetString(item, "key") ?? GetString(item, "code") ?? GetString(item, "symbol") ?? GetString(item, "currency");
+                var val = GetNumber(item, "value") ?? GetNumber(item, "price") ?? GetNumber(item, "rate") ?? GetNumber(item, "selling");
+
+                if (key is not null && val is > 0)
+                {
+                    result[NormalizeCode(key)] = val.Value;
+                }
+                else if (item.TryGetProperty("data", out var dataProp) || item.TryGetProperty("payload", out dataProp))
+                {
+                    if (dataProp.ValueKind == JsonValueKind.String)
+                    {
+                        using var innerDoc = JsonDocument.Parse(dataProp.GetString()!);
+                        ReadRoot(innerDoc.RootElement, result);
+                    }
+                    else
+                    {
+                        ReadRoot(dataProp, result);
+                    }
+                }
             }
             return;
         }
 
         if (root.ValueKind != JsonValueKind.Object) return;
 
-        foreach (var key in new[] { "rates", "prices", "data", "values" })
+        foreach (var wrapper in new[] { "items", "data", "rates", "prices", "values" })
         {
-            if (root.TryGetProperty(key, out var inner) && inner.ValueKind == JsonValueKind.Object)
-                ReadObject(inner, result);
+            if (root.TryGetProperty(wrapper, out var inner))
+                ReadRoot(inner, result);
         }
-        ReadObject(root, result);
-    }
 
-    private static void ReadObject(JsonElement obj, Dictionary<string, decimal> result)
-    {
-        foreach (var prop in obj.EnumerateObject())
+        foreach (var prop in root.EnumerateObject())
         {
-            if (prop.Value.ValueKind == JsonValueKind.Number)
-            {
-                if (prop.Value.TryGetDecimal(out var d) && d > 0)
-                    result[NormalizeCode(prop.Name)] = d;
-            }
+            if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var d) && d > 0)
+                result[NormalizeCode(prop.Name)] = d;
             else if (prop.Value.ValueKind == JsonValueKind.String)
             {
                 var parsed = ParseNumber(prop.Value.GetString());
-                if (parsed is not null) result[NormalizeCode(prop.Name)] = parsed.Value;
+                if (parsed is > 0) result[NormalizeCode(prop.Name)] = parsed.Value;
             }
         }
     }
 
-    private static string NormalizeCode(string code) => code.Trim().ToUpperInvariant().Replace(' ', '_');
+    private static string NormalizeCode(string code)
+    {
+        var c = code.Trim().ToUpperInvariant().Replace(' ', '_').Replace('-', '_');
+        return c switch
+        {
+            "GRAM_ALTIN" or "GRA" => "GOLD",
+            "CEYREK_ALTIN" or "CEYREKALTIN" => "GOLD_CEYREK",
+            "YARIM_ALTIN" or "YARIMALTIN" => "GOLD_YARIM",
+            "TAM_ALTIN" or "TAMALTIN" => "GOLD_TAM",
+            "ATA_ALTIN" or "CUMHURIYET_ALTINI" => "GOLD_ATA",
+            "RESAT_ALTIN" => "GOLD_RESAT",
+            _ => c
+        };
+    }
 
     private static string? GetString(JsonElement obj, string name)
-        => obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    {
+        foreach (var prop in obj.EnumerateObject())
+            if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                return prop.Value.GetString();
+        return null;
+    }
 
     private static decimal? GetNumber(JsonElement obj, string name)
     {
-        if (!obj.TryGetProperty(name, out var v)) return null;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var d)) return d;
-        if (v.ValueKind == JsonValueKind.String) return ParseNumber(v.GetString());
+        foreach (var prop in obj.EnumerateObject())
+        {
+            if (!string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var d)) return d;
+            if (prop.Value.ValueKind == JsonValueKind.String) return ParseNumber(prop.Value.GetString());
+        }
         return null;
     }
 
