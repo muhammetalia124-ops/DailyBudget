@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using DailyBudget.Application.Abstractions;
+using DailyBudget.Domain.Constants;
 using Microsoft.Extensions.Options;
 
 namespace DailyBudget.Infrastructure.Services;
@@ -69,33 +71,40 @@ public class ExchangeRateService : IExchangeRateService
     private async Task<Dictionary<string, decimal>> FetchFromIntegrationHubAsync(CancellationToken ct)
     {
         var client = _httpFactory.CreateClient("ExchangeApi");
-        var timeout = _settings.TimeoutSeconds > 0 ? _settings.TimeoutSeconds : 45; // Render uyku süresi için 45 sn
+        var timeout = _settings.TimeoutSeconds > 0 ? _settings.TimeoutSeconds : 45;
         client.Timeout = TimeSpan.FromSeconds(timeout);
 
         var baseUrl = _settings.BaseUrl.TrimEnd('/');
 
-        // 1. Adım: X-App-Secret ile JWT Access Token al
+        // 1. Adım: AutoLoginRequest DTO'su ile JWT Token al
         string? accessToken = null;
         if (!string.IsNullOrWhiteSpace(_settings.ApiKey))
         {
             using var loginReq = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/auth/auto-login");
             loginReq.Headers.TryAddWithoutValidation("X-App-Secret", _settings.ApiKey);
             loginReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            loginReq.Content = JsonContent.Create(new
+            {
+                email = "dailybudget-system@integrationhub.local",
+                username = "dailybudget_system",
+                password = _settings.ApiKey
+            });
 
             using var loginRes = await client.SendAsync(loginReq, ct);
             if (!loginRes.IsSuccessStatusCode)
             {
-                _logger.Warn("IntegrationHub auto-login başarısız. HTTP {Status}", (int)loginRes.StatusCode);
+                var err = await loginRes.Content.ReadAsStringAsync(ct);
+                _logger.Warn("IntegrationHub auto-login başarısız. HTTP {Status}: {Body}", (int)loginRes.StatusCode, err);
                 return new Dictionary<string, decimal>();
             }
 
             var loginJson = await loginRes.Content.ReadAsStringAsync(ct);
             using var loginDoc = JsonDocument.Parse(loginJson);
-            accessToken = GetString(loginDoc.RootElement, "accessToken")
-                          ?? GetString(loginDoc.RootElement, "token");
+            accessToken = GetString(loginDoc.RootElement, "token")
+                          ?? GetString(loginDoc.RootElement, "accessToken");
         }
 
-        // 2. Adım: JWT Token ile /api/search/shared-data üzerinden kurları çek
+        // 2. Adım: JWT Token ile /api/search/shared-data üzerinden verileri çek
         using var dataReq = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/api/search/shared-data");
         dataReq.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (!string.IsNullOrWhiteSpace(accessToken))
@@ -104,95 +113,101 @@ public class ExchangeRateService : IExchangeRateService
         using var dataRes = await client.SendAsync(dataReq, ct);
         if (!dataRes.IsSuccessStatusCode)
         {
-            _logger.Warn("IntegrationHub shared-data başarısız. HTTP {Status}", (int)dataRes.StatusCode);
+            var err = await dataRes.Content.ReadAsStringAsync(ct);
+            _logger.Warn("IntegrationHub shared-data başarısız. HTTP {Status}: {Body}", (int)dataRes.StatusCode, err);
             return new Dictionary<string, decimal>();
         }
 
         var json = await dataRes.Content.ReadAsStringAsync(ct);
-        return Parse(json);
+        return ParseSharedData(json);
     }
 
-    private Dictionary<string, decimal> Parse(string json)
+    private Dictionary<string, decimal> ParseSharedData(string json)
     {
         var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var doc = JsonDocument.Parse(json);
-            ReadRoot(doc.RootElement, result);
+            var root = doc.RootElement;
+
+            JsonElement arrayElement = default;
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                arrayElement = root;
+            }
+            else if (root.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var wrapper in new[] { "items", "data", "records", "results" })
+                {
+                    if (root.TryGetProperty(wrapper, out var inner) && inner.ValueKind == JsonValueKind.Array)
+                    {
+                        arrayElement = inner;
+                        break;
+                    }
+                }
+            }
+
+            if (arrayElement.ValueKind != JsonValueKind.Array) return result;
+
+            foreach (var item in arrayElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+
+                var dataType = GetString(item, "dataType")?.ToLowerInvariant();
+                var recordKey = GetString(item, "recordKey")?.Trim();
+                var payloadStr = GetString(item, "payloadJson");
+
+                if (string.IsNullOrWhiteSpace(recordKey) || string.IsNullOrWhiteSpace(payloadStr)) continue;
+
+                using var payloadDoc = JsonDocument.Parse(payloadStr);
+                var payload = payloadDoc.RootElement;
+
+                if (dataType == "currency")
+                {
+                    var price = GetNumber(payload, "forexSelling") ?? GetNumber(payload, "forexBuying");
+                    if (price is > 0)
+                        result[recordKey.ToUpperInvariant()] = price.Value;
+                }
+                else if (dataType == "gold")
+                {
+                    var price = GetNumber(payload, "sellingPrice") ?? GetNumber(payload, "unitPrice") ?? GetNumber(payload, "buyingPrice");
+                    if (price is > 0)
+                    {
+                        var mappedKey = MapGoldKey(recordKey);
+                        if (mappedKey is not null)
+                            result[mappedKey] = price.Value;
+                    }
+                }
+            }
         }
-        catch (JsonException ex)
+        catch (Exception ex)
         {
-            _logger.Warn("IntegrationHub cevabı okunamadı: {Message}", ex.Message);
+            _logger.Warn("IntegrationHub shared-data ayrıştırılamadı: {Message}", ex.Message);
         }
         return result;
     }
 
-    private static void ReadRoot(JsonElement root, Dictionary<string, decimal> result)
+    private static string? MapGoldKey(string recordKey) => recordKey.Trim().ToLowerInvariant() switch
     {
-        if (root.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in root.EnumerateArray())
-            {
-                if (item.ValueKind != JsonValueKind.Object) continue;
+        "gram" => GoldCodes.Gram,
+        "has" => GoldCodes.Has,
+        "22ayar" => GoldCodes.Ayar22,
+        "18ayar" => GoldCodes.Ayar18,
+        "14ayar" => GoldCodes.Ayar14,
+        "ounce" => GoldCodes.Ounce,
+        "quarter" => GoldCodes.Quarter,
+        "half" => GoldCodes.Half,
+        "full" => GoldCodes.Full,
+        "cumhuriyet" => GoldCodes.Cumhuriyet,
+        "ata" => GoldCodes.Ata,
+        "resat" => GoldCodes.Resat,
+        "hamit" => GoldCodes.Hamit,
+        "gremse" => GoldCodes.Gremse,
+        "ikibucuk" => GoldCodes.IkiBucuk,
+        "besli" => GoldCodes.Besli,
+        _ => null
+    };
 
-                // IntegrationHub SharedApiData kayıt yapısı
-                var key = GetString(item, "key") ?? GetString(item, "code") ?? GetString(item, "symbol") ?? GetString(item, "currency");
-                var val = GetNumber(item, "value") ?? GetNumber(item, "price") ?? GetNumber(item, "rate") ?? GetNumber(item, "selling");
-
-                if (key is not null && val is > 0)
-                {
-                    result[NormalizeCode(key)] = val.Value;
-                }
-                else if (item.TryGetProperty("data", out var dataProp) || item.TryGetProperty("payload", out dataProp))
-                {
-                    if (dataProp.ValueKind == JsonValueKind.String)
-                    {
-                        using var innerDoc = JsonDocument.Parse(dataProp.GetString()!);
-                        ReadRoot(innerDoc.RootElement, result);
-                    }
-                    else
-                    {
-                        ReadRoot(dataProp, result);
-                    }
-                }
-            }
-            return;
-        }
-
-        if (root.ValueKind != JsonValueKind.Object) return;
-
-        foreach (var wrapper in new[] { "items", "data", "rates", "prices", "values" })
-        {
-            if (root.TryGetProperty(wrapper, out var inner))
-                ReadRoot(inner, result);
-        }
-
-        foreach (var prop in root.EnumerateObject())
-        {
-            if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var d) && d > 0)
-                result[NormalizeCode(prop.Name)] = d;
-            else if (prop.Value.ValueKind == JsonValueKind.String)
-            {
-                var parsed = ParseNumber(prop.Value.GetString());
-                if (parsed is > 0) result[NormalizeCode(prop.Name)] = parsed.Value;
-            }
-        }
-    }
-
-    private static string NormalizeCode(string code)
-    {
-        var c = code.Trim().ToUpperInvariant().Replace(' ', '_').Replace('-', '_');
-        return c switch
-        {
-            "GRAM_ALTIN" or "GRA" => "GOLD",
-            "CEYREK_ALTIN" or "CEYREKALTIN" => "GOLD_CEYREK",
-            "YARIM_ALTIN" or "YARIMALTIN" => "GOLD_YARIM",
-            "TAM_ALTIN" or "TAMALTIN" => "GOLD_TAM",
-            "ATA_ALTIN" or "CUMHURIYET_ALTINI" => "GOLD_ATA",
-            "RESAT_ALTIN" => "GOLD_RESAT",
-            _ => c
-        };
-    }
 
     private static string? GetString(JsonElement obj, string name)
     {
@@ -208,16 +223,10 @@ public class ExchangeRateService : IExchangeRateService
         {
             if (!string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
             if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetDecimal(out var d)) return d;
-            if (prop.Value.ValueKind == JsonValueKind.String) return ParseNumber(prop.Value.GetString());
+            if (prop.Value.ValueKind == JsonValueKind.String && decimal.TryParse(prop.Value.GetString()?.Replace(",", "."),
+                System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return parsed;
         }
         return null;
-    }
-
-    private static decimal? ParseNumber(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return null;
-        var normalized = text.Trim().Replace(",", ".");
-        return decimal.TryParse(normalized, System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
     }
 }
