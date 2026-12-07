@@ -1,4 +1,4 @@
-using DailyBudget.Api.Auth;
+﻿using DailyBudget.Api.Auth;
 using DailyBudget.Api.Middleware;
 using DailyBudget.Application.Abstractions;
 using DailyBudget.Application.DTOs;
@@ -9,32 +9,57 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Render ücretsiz plan gibi ortamlarda genelde sadece PORT sağlanır; localde ise
-// launchSettings kullanılır. PORT tanımlıysa onu dinle.
 var portEnv = Environment.GetEnvironmentVariable("PORT");
 if (!string.IsNullOrWhiteSpace(portEnv))
-    builder.WebHost.UseUrls($"http://0.0.0.0:{portEnv}");
+    builder.WebHost.UseUrls($"http://0.0.0:{portEnv}");
 
-// Ortam değişkenle bağlantı adresi verilebilsin: DefaultConnection (ConnectionStrings__DefaultConnection da desteklenir)
-var envConnection = Environment.GetEnvironmentVariable("DefaultConnection");
-if (!string.IsNullOrWhiteSpace(envConnection))
-    builder.Configuration["ConnectionStrings:DefaultConnection"] = envConnection;
+var userDbConn = builder.Configuration["ConnectionStrings:UserDbConnection"] 
+                 ?? Environment.GetEnvironmentVariable("DefaultConnection");
+if (!string.IsNullOrWhiteSpace(userDbConn))
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = userDbConn;
 
-// ==== AYARLAR ====
+var signingKey = builder.Configuration["Auth:SigningKey"];
+if (!string.IsNullOrWhiteSpace(signingKey))
+    builder.Configuration["Jwt:Key"] = signingKey;
+
+builder.Configuration["Jwt:Issuer"] = builder.Configuration["Auth:Issuer"] ?? "DailyBudget";
+builder.Configuration["Jwt:Audience"] = builder.Configuration["Auth:Audience"] ?? "DailyBudget";
+builder.Configuration["Jwt:AccessTokenMinutes"] = builder.Configuration["Auth:AccessTokenMinutes"] ?? "30";
+builder.Configuration["Jwt:RefreshTokenDays"] = builder.Configuration["Auth:RefreshTokenDays"] ?? "30";
+
+var adminEmail = builder.Configuration["AdminBootstrap:Email"];
+if (!string.IsNullOrWhiteSpace(adminEmail))
+    builder.Configuration["AdminSeed:Email"] = adminEmail;
+
+builder.Configuration["AdminSeed:UserName"] = builder.Configuration["AdminBootstrap:UserName"] ?? "admin";
+
+var adminPass = builder.Configuration["AdminBootstrap:Password"];
+if (!string.IsNullOrWhiteSpace(adminPass))
+    builder.Configuration["AdminSeed:Password"] = adminPass;
+
+var marketUrl = builder.Configuration["MarketDataApi:BaseUrl"];
+if (!string.IsNullOrWhiteSpace(marketUrl))
+    builder.Configuration["ExchangeApi:BaseUrl"] = marketUrl;
+
+builder.Configuration["ExchangeApi:ApiKey"] = builder.Configuration["MarketDataApi:ApiKey"] ?? "";
+builder.Configuration["ExchangeApi:TimeoutSeconds"] = builder.Configuration["MarketDataApi:TimeoutSeconds"] ?? "10";
+builder.Configuration["ExchangeApi:CacheMinutes"] = builder.Configuration["MarketDataApi:CacheMinutes"] ?? "30";
+
+var codeMin = builder.Configuration["EmailSettings:VerificationCodeMinutes"];
+if (!string.IsNullOrWhiteSpace(codeMin))
+    builder.Configuration["EmailSettings:CodeMinutes"] = codeMin;
+
 var jwtConfig = builder.Configuration.GetSection("Jwt");
 if (string.IsNullOrWhiteSpace(jwtConfig["Key"]))
 {
     var generated = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
     builder.Configuration["Jwt:Key"] = generated;
-    Console.WriteLine("[UYARI] Jwt:Key ayarlanmadı. Geçici anahtar üretildi; " +
-                      "canlıda mutlaka Jwt__Key ortam değişkeni ile sabit bir anahtar verin " +
-                      "(ör. açıklama dosyasındaki README).");
+    Console.WriteLine("[UYARI] Jwt:Key ayarlanmadı. Geçici anahtar üretildi.");
 }
 builder.Services.Configure<AdminSeedSettings>(builder.Configuration.GetSection("AdminSeed"));
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 builder.Services.Configure<ExchangeApiSettings>(builder.Configuration.GetSection("ExchangeApi"));
 
-// ==== KATMANLAR ====
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUserAccessor>();
@@ -50,7 +75,6 @@ builder.Services.AddOpenApi();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Render gibi ters vekillerin IP'leri önceden bilinmediği için bilinen vekil kısıtlaması kaldırılır.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
@@ -60,7 +84,6 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// Basit güvenlik başlıkları (frontend satır içi stil kullanmaz, harici CDN Chart.js kullanır)
 app.Use(async (context, next) =>
 {
     context.Response.Headers.XContentTypeOptions = "nosniff";
@@ -74,18 +97,15 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// HTTPS yönlendirmesi yalnızca HTTPS portu açıkken yapılır (local http profili ve Render uyumlu).
 app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
-// Kimlik doğrulamadan SONRA çalışır: JWT bu aşamada çözülmüş olur.
 app.UseMiddleware<CurrentUserMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
 app.MapFallbackToFile("index.html");
 
-// ==== VERİTABANI: tabloları otomatik kur, seed ====
 try
 {
     await DatabaseInitializer.InitializeAsync(app.Services);
