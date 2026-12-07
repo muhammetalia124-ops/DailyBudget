@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DailyBudget.Api/DailyBudget.Api.csproj" />
+    <Project Path="src/DailyBudget.Application/DailyBudget.Application.csproj" />
+    <Project Path="src/DailyBudget.Domain/DailyBudget.Domain.csproj" />
+    <Project Path="src/DailyBudget.Infrastructure/DailyBudget.Infrastructure.csproj" />
+  </Folder>
+</Solution>

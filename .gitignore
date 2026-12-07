@@ -1,0 +1,25 @@
+﻿# .NET
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Çalışma çıktıları / geçici test dosyaları
+run-out.log
+run-err.log
+prod-out.log
+prod-err.log
+ex-out.log
+db-setup.sql
+screens/
+scripts/
+DBCLIENT.temp
+
+# Ortama özel ayarlar (gerçek bağlantı şifresi burada tutulmamalı)
+appsettings.Local.json
+
+# .env dosyası (doldurulacak sırlar) Git'e eklenmez
+.env
+.env.*
+!.env.example

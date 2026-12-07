@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DailyBudget</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTH EKRANLARI -->
+  <section id="auth-view" class="auth-view hidden">
+    <div class="auth-card">
+      <!-- Giriş -->
+      <form id="login-form" class="auth-panel">
+        <div class="auth-brand">
+          <span class="brand-logo">💸</span>
+          <span class="brand-name">DailyBudget</span>
+        </div>
+        <h1>Giriş Yap</h1>
+        <p class="muted">Hesabına giriş yaparak devam et.</p>
+        <div class="field">
+          <label for="login-email">E-posta</label>
+          <input id="login-email" type="email" required autocomplete="email" placeholder="ornek@mail.com" />
+        </div>
+        <div class="field">
+          <label for="login-password">Şifre</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••" />
+        </div>
+        <div class="auth-msg" id="login-msg"></div>
+        <button class="btn btn-primary btn-block" type="submit">Giriş Yap</button>
+        <div class="auth-links">
+          <a href="#forgot" class="link">Şifremi unuttum</a>
+          <a href="#register" class="link">Kayıt Ol</a>
+        </div>
+        <button class="btn btn-ghost btn-block" type="button" id="guest-login-btn">Misafir Olarak Göz At</button>
+      </form>
+
+      <!-- Kayıt -->
+      <form id="register-form" class="auth-panel hidden">
+        <h1>Kayıt Ol</h1>
+        <p class="muted">Kullanıcı adı, e-posta ve şifre ile hemen başla.</p>
+        <div class="field">
+          <label for="register-username">Kullanıcı adı</label>
+          <input id="register-username" type="text" required minlength="3" maxlength="32" placeholder="kullanici_adi" />
+        </div>
+        <div class="field">
+          <label for="register-email">E-posta</label>
+          <input id="register-email" type="email" required autocomplete="email" placeholder="ornek@mail.com" />
+        </div>
+        <div class="field">
+          <label for="register-password">Şifre</label>
+          <input id="register-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+        </div>
+        <div class="auth-msg" id="register-msg"></div>
+        <button class="btn btn-primary btn-block" type="submit">Kayıt Ol</button>
+        <div class="auth-links">
+          <a href="#login" class="link">Zaten hesabın var mı? Giriş yap</a>
+        </div>
+      </form>
+
+      <!-- E-posta doğrulama -->
+      <form id="verify-form" class="auth-panel hidden">
+        <h1>E-posta Doğrulama</h1>
+        <p class="muted">E-postana gelen 6 haneli kodu gir.</p>
+        <div class="field">
+          <label for="verify-email">E-posta</label>
+          <input id="verify-email" type="email" required placeholder="ornek@mail.com" />
+          <span class="hint">Doğrulama e-postanı tekrar göndermek için bunu kullanırız.</span>
+        </div>
+        <div class="field">
+          <label for="verify-code">6 haneli kod</label>
+          <input id="verify-code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="000000" class="code-input" />
+        </div>
+        <div id="dev-code-box" class="dev-code hidden"></div>
+        <div class="auth-msg" id="verify-msg"></div>
+        <button class="btn btn-primary btn-block" type="submit">Doğrula</button>
+        <button class="btn btn-ghost btn-block" type="button" id="resend-verify-btn">Kodu tekrar gönder</button>
+        <div class="auth-links"><a href="#login" class="link">Giriş ekranına dön</a></div>
+      </form>
+
+      <!-- Şifremi unuttum -->
+      <form id="forgot-form" class="auth-panel hidden">
+        <h1>Şifremi Unuttum</h1>
+        <p class="muted">E-postana sıfırlama kodu gönderelim.</p>
+        <div class="field">
+          <label for="forgot-email">E-posta</label>
+          <input id="forgot-email" type="email" required placeholder="ornek@mail.com" />
+        </div>
+        <div class="auth-msg" id="forgot-msg"></div>
+        <button class="btn btn-primary btn-block" type="submit">Sıfırlama Kodu Gönder</button>
+        <div class="auth-links"><a href="#login" class="link">Giriş ekranına dön</a></div>
+      </form>
+
+      <!-- Şifre sıfırlama -->
+      <form id="reset-form" class="auth-panel hidden">
+        <h1>Şifre Sıfırla</h1>
+        <p class="muted">E-postandaki 6 haneli kodu gir ve yeni şifreni belirle.</p>
+        <div class="field">
+          <label for="reset-email">E-posta</label>
+          <input id="reset-email" type="email" required placeholder="ornek@mail.com" />
+        </div>
+        <div class="field">
+          <label for="reset-code">6 haneli kod</label>
+          <input id="reset-code" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="000000" class="code-input" />
+        </div>
+        <div class="field">
+          <label for="reset-password">Yeni şifre</label>
+          <input id="reset-password" type="password" required minlength="6" autocomplete="new-password" placeholder="En az 6 karakter" />
+        </div>
+        <div class="auth-msg" id="reset-msg"></div>
+        <button class="btn btn-primary btn-block" type="submit">Şifremi Güncelle</button>
+        <div class="auth-links"><a href="#forgot" class="link">Kodu tekrar gönder</a></div>
+      </form>
+
+      <div class="theme-switch-wrap">
+        <button type="button" class="icon-btn" id="auth-theme-toggle" title="Tema değiştir">🌙</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- UYGULAMA -->
+  <section id="app-view" class="app-view hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo">💸</span>
+        <span class="brand-name">DailyBudget</span>
+      </div>
+      <nav class="nav" id="main-nav">
+        <a href="#dashboard" data-page="dashboard" class="nav-link">Ana Ekran</a>
+        <a href="#transactions" data-page="transactions" class="nav-link">Hareketler</a>
+        <a href="#categories" data-page="categories" class="nav-link">Kategoriler</a>
+        <a href="#assets" data-page="assets" class="nav-link">Birikimler</a>
+        <a href="#settings" data-page="settings" class="nav-link">Hesap Ayarları</a>
+      </nav>
+      <div class="topbar-right">
+        <span id="guest-badge" class="badge badge-guest hidden">Misafir</span>
+        <span id="user-name" class="user-name"></span>
+        <a href="#admin" id="admin-btn" class="btn btn-small btn-admin hidden">Yönetim Paneli</a>
+        <button type="button" class="icon-btn" id="theme-toggle" title="Tema değiştir">🌙</button>
+        <button type="button" class="btn btn-small btn-ghost" id="logout-btn">Çıkış</button>
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" title="Menü">☰</button>
+      </div>
+    </header>
+
+    <div id="guest-banner" class="guest-banner hidden">
+      <span>👀 Misafir modundasın: yalnızca örnek verileri görüntüleyebilirsin.</span>
+      <a href="#register" class="btn btn-small btn-primary" id="guest-register-btn">Kayıt Ol</a>
+    </div>
+
+    <main class="main">
+      <!-- ANA EKRAN -->
+      <div id="page-dashboard" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>Ana Ekran</h1>
+            <p class="muted" id="dashboard-period"></p>
+          </div>
+          <div class="month-picker">
+            <button class="icon-btn" id="prev-month" title="Önceki ay">‹</button>
+            <select id="month-select" aria-label="Ay"></select>
+            <select id="year-select" aria-label="Yıl"></select>
+            <button class="icon-btn" id="next-month" title="Sonraki ay">›</button>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card income">
+            <span class="stat-label">Aylık Gelir</span>
+            <span class="stat-value income-text" id="stat-income">—</span>
+          </div>
+          <div class="stat-card expense">
+            <span class="stat-label">Aylık Gider</span>
+            <span class="stat-value expense-text" id="stat-expense">—</span>
+          </div>
+          <div class="stat-card balance">
+            <span class="stat-label">Bakiye</span>
+            <span class="stat-value" id="stat-balance">—</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>Kategori Dağılımı</h2>
+              <span class="muted small">Giderler</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="category-chart" aria-label="Kategori grafiği"></canvas>
+              <div id="chart-empty" class="empty small hidden">Bu ay gider hareketi yok.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Son Hareketler</h2>
+              <a href="#transactions" class="link small">Tümünü gör</a>
+            </div>
+            <div id="recent-list" class="list"></div>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <button class="btn btn-primary" id="quick-add-income" data-action="income">+ Gelir Ekle</button>
+          <button class="btn btn-danger" id="quick-add-expense" data-action="expense">+ Gider Ekle</button>
+        </div>
+      </div>
+
+      <!-- HAREKETLER -->
+      <div id="page-transactions" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>Hareketler</h1>
+            <p class="muted">Gelir ve giderlerini filtrele, düzenle.</p>
+          </div>
+          <button class="btn btn-primary" id="add-transaction-btn" data-action="new">+ Yeni Hareket</button>
+        </div>
+
+        <div class="card filter-card">
+          <div class="filter-grid">
+            <div class="field"><label>Başlangıç</label><input type="date" id="f-from" /></div>
+            <div class="field"><label>Bitiş</label><input type="date" id="f-to" /></div>
+            <div class="field"><label>Kategori</label><select id="f-category"><option value="">Tümü</option></select></div>
+            <div class="field"><label>Tür</label>
+              <select id="f-type"><option value="">Tümü</option><option value="Income">Gelir</option><option value="Expense">Gider</option></select>
+            </div>
+            <div class="field"><label>Açıklama</label><input type="text" id="f-search" placeholder="Ara..." /></div>
+            <div class="filter-actions">
+              <button class="btn btn-primary" id="f-apply">Filtrele</button>
+              <button class="btn btn-ghost" id="f-clear">Temizle</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="transactions-list" class="list"></div>
+          <div class="pagination" id="transactions-pagination"></div>
+        </div>
+      </div>
+
+      <!-- KATEGORİLER -->
+      <div id="page-categories" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>Kategoriler</h1>
+            <p class="muted">Kategori silindiğinde hareketleri silinmez, "Kategorisiz" olarak kalır.</p>
+          </div>
+          <button class="btn btn-primary" id="add-category-btn" data-action="new">+ Yeni Kategori</button>
+        </div>
+        <div class="card">
+          <div id="categories-list" class="list"></div>
+        </div>
+      </div>
+
+      <!-- BİRİKİMLER -->
+      <div id="page-assets" class="page hidden">
+        <div class="page-head">
+          <div>
+            <h1>Birikimler</h1>
+            <p class="muted" id="assets-price-info">Altın ve döviz birikimlerin</p>
+          </div>
+          <button class="btn btn-primary" id="add-asset-btn" data-action="new">+ Yeni Birikim</button>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><span class="stat-label">Toplam Maliyet</span><span class="stat-value" id="asset-total-cost">—</span></div>
+          <div class="stat-card"><span class="stat-label">Güncel Değer</span><span class="stat-value" id="asset-total-value">—</span></div>
+          <div class="stat-card"><span class="stat-label">Kâr / Zarar</span><span class="stat-value" id="asset-total-profit">—</span></div>
+        </div>
+
+        <div class="card">
+          <div id="assets-list" class="list"></div>
+        </div>
+      </div>
+
+      <!-- HESAP AYARLARI -->
+      <div id="page-settings" class="page hidden">
+        <div class="page-head"><div><h1>Hesap Ayarları</h1><p class="muted">Hesap bilgilerini güncelle.</p></div></div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Profil</h2>
+            <div class="info-row"><span>Kullanıcı adı</span><strong id="settings-username">—</strong></div>
+            <div class="info-row"><span>E-posta</span><strong id="settings-email">—</strong></div>
+            <div class="info-row"><span>Rol</span><strong id="settings-role">—</strong></div>
+            <div class="info-row"><span>Kayıt tarihi</span><strong id="settings-created">—</strong></div>
+            <form id="username-form" class="mt">
+              <div class="field"><label for="new-username">Kullanıcı adını değiştir</label><input id="new-username" maxlength="32" required /></div>
+              <button class="btn btn-primary" type="submit">Kullanıcı adını güncelle</button>
+            </form>
+          </div>
+          <div class="card">
+            <h2>Şifre</h2>
+            <p class="muted small">Şifre değişince açık cihazların oturumu kapatılır, yeniden giriş gerekir.</p>
+            <form id="password-form">
+              <div class="field"><label for="cur-password">Mevcut şifre</label><input type="password" id="cur-password" required autocomplete="current-password" /></div>
+              <div class="field"><label for="new-password">Yeni şifre</label><input type="password" id="new-password" minlength="6" required autocomplete="new-password" /></div>
+              <div class="field"><label for="new-password2">Yeni şifre (tekrar)</label><input type="password" id="new-password2" minlength="6" required autocomplete="new-password" /></div>
+              <button class="btn btn-primary" type="submit">Şifreyi değiştir</button>
+            </form>
+          </div>
+        </div>
+        <div class="card danger-zone">
+          <h2>Hesabı Sil</h2>
+          <p class="muted">Hesabın ve tüm bütçe verilerin (hareketler, kategoriler, birikimler) kalıcı olarak silinir.</p>
+          <form id="delete-account-form">
+            <div class="field"><label for="delete-password">Onay için şifren</label><input type="password" id="delete-password" required /></div>
+            <button class="btn btn-danger" type="submit">Hesabımı sil</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- YÖNETİM PANELİ -->
+      <div id="page-admin" class="page hidden">
+        <div class="page-head">
+          <div><h1>Yönetim Paneli</h1><p class="muted">Kullanıcıları ve hazır kategori listesini yönet.</p></div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="users">Kullanıcılar</button>
+          <button class="tab" data-tab="template">Hazır Kategoriler</button>
+        </div>
+
+        <div id="admin-tab-users" class="tab-panel">
+          <div class="card">
+            <div class="row-between">
+              <input type="text" id="admin-search" placeholder="Kullanıcı adı veya e-posta ara..." />
+              <button class="btn btn-primary" id="admin-add-user">+ Kullanıcı Ekle</button>
+            </div>
+            <div id="admin-users-list" class="list mt"></div>
+            <div class="pagination" id="admin-users-pagination"></div>
+          </div>
+        </div>
+
+        <div id="admin-tab-template" class="tab-panel hidden">
+          <div class="card">
+            <div class="notice">ℹ️ Bu değişiklikler yalnızca yeni kayıt olan kullanıcılara uygulanır. Mevcut kullanıcıların kategorileri değişmez.</div>
+            <div class="row-between mt">
+              <h2>Hazır Kategoriler</h2>
+              <button class="btn btn-primary" id="admin-add-template">+ Kategori Ekle</button>
+            </div>
+            <div id="admin-template-list" class="list mt"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- GENEL MODAL -->
+  <div id="modal-root" class="modal-root hidden">
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="modal-title">Başlık</h2>
+        <button class="icon-btn" data-close="1" title="Kapat">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
